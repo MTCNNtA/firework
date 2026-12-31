@@ -203,7 +203,7 @@
             Thu gọn bảng điều khiển
         </button>
 
-        <div id="toolbar-panel" class="pointer-events-auto liquid-glass rounded-3xl p-4 w-full max-w-3xl transition-all duration-300">
+        <div id="toolbar-panel" class="pointer-events-auto liquid-glass rounded-3xl p-4 w-full max-w-3xl transition-all duration-300 max-h-[65vh] overflow-y-auto">
             <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-white/10">
                 <div class="flex gap-1.5 w-full sm:w-auto overflow-x-auto">
                     <button data-tab="manual" class="tab-btn liquid-glass-btn active rounded-xl px-3.5 py-2 text-xs whitespace-nowrap">Cắm & Bắn</button>
@@ -276,21 +276,61 @@
                 </div>
             </div>
 
-            <!-- TAB 3: Hẹn giờ & Giao thừa 00:00 -->
+            <!-- TAB 3: Hẹn giờ, Kịch bản bắn & Đồng bộ nhạc YouTube -->
             <div id="tab-timer" class="tab-content hidden space-y-3">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div class="flex flex-wrap items-center gap-2">
-                        <button data-sec="5" class="timer-preset liquid-glass-btn rounded-xl px-3.5 py-2 text-xs">5 giây</button>
-                        <button data-sec="10" class="timer-preset liquid-glass-btn active rounded-xl px-3.5 py-2 text-xs">10 giây</button>
-                        <button data-sec="30" class="timer-preset liquid-glass-btn rounded-xl px-3.5 py-2 text-xs">30 giây</button>
-                        <div class="flex items-center gap-1.5 liquid-glass-subtle rounded-xl px-3 py-1.5">
-                            <input id="custom-timer-input" type="number" min="1" max="300" value="10" class="bg-transparent w-12 text-xs text-center outline-none text-white">
+                        <button data-sec="5" class="timer-preset liquid-glass-btn rounded-xl px-3 py-1.5 text-xs">5 giây</button>
+                        <button data-sec="10" class="timer-preset liquid-glass-btn active rounded-xl px-3 py-1.5 text-xs">10 giây</button>
+                        <button data-sec="30" class="timer-preset liquid-glass-btn rounded-xl px-3 py-1.5 text-xs">30 giây</button>
+                        <div class="flex items-center gap-1.5 liquid-glass-subtle rounded-xl px-2.5 py-1.5">
+                            <input id="custom-timer-input" type="number" min="1" max="300" value="10" class="bg-transparent w-11 text-xs text-center outline-none text-white">
                             <span class="text-[11px] text-white/50">giây</span>
                         </div>
                     </div>
-                    <button id="btn-start-timer" class="liquid-glass-btn rounded-2xl px-5 py-2.5 text-xs font-medium">Bắt đầu đếm ngược</button>
+                    <button id="btn-start-timer" class="liquid-glass-btn active rounded-2xl px-5 py-2 text-xs font-medium">Bắt đầu đếm ngược</button>
                 </div>
 
+                <!-- Tùy chỉnh thời lượng & cường độ bắn sau khi hết đếm ngược -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-white/10">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[11px] text-white/70 mr-1">Bắn trong:</span>
+                        <button data-dur="15" class="show-dur-btn liquid-glass-btn rounded-lg px-2 py-1 text-[11px]">15s</button>
+                        <button data-dur="30" class="show-dur-btn liquid-glass-btn active rounded-lg px-2 py-1 text-[11px]">30s</button>
+                        <button data-dur="60" class="show-dur-btn liquid-glass-btn rounded-lg px-2 py-1 text-[11px]">60s</button>
+                        <button data-dur="120" class="show-dur-btn liquid-glass-btn rounded-lg px-2 py-1 text-[11px]">2p</button>
+                        <div class="flex items-center gap-1 liquid-glass-subtle rounded-lg px-2 py-1">
+                            <input id="show-duration-input" type="number" min="5" max="600" value="30" class="bg-transparent w-10 text-[11px] text-center outline-none text-white">
+                            <span class="text-[10px] text-white/50">s</span>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 sm:justify-end">
+                        <span class="text-[11px] text-white/70 mr-1">Cường độ:</span>
+                        <button data-intensity="light" class="intensity-btn liquid-glass-btn rounded-lg px-2.5 py-1 text-[11px]">Vừa</button>
+                        <button data-intensity="medium" class="intensity-btn liquid-glass-btn active rounded-lg px-2.5 py-1 text-[11px]">Mạnh</button>
+                        <button data-intensity="heavy" class="intensity-btn liquid-glass-btn rounded-lg px-2.5 py-1 text-[11px]">Cao trào dày</button>
+                    </div>
+                </div>
+
+                <!-- Đồng bộ nhạc YouTube khi đếm ngược -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-white/10">
+                    <label class="flex items-center gap-2 text-xs text-amber-200/90 cursor-pointer">
+                        <input id="chk-yt-on-countdown" type="checkbox" checked class="accent-amber-400 rounded w-3.5 h-3.5">
+                        <span>Tự phát YouTube</span>
+                    </label>
+                    <div class="flex flex-wrap items-center gap-2 text-[11px]">
+                        <span class="text-white/60">Mốc nhạc:</span>
+                        <input id="timer-yt-start-input" type="text" value="0" placeholder="0 hoặc 01:30" class="w-20 bg-white/10 border border-white/20 rounded-lg px-2 py-1 text-xs text-center text-white outline-none focus:border-amber-300">
+                        <span class="text-white/60">Phát sớm:</span>
+                        <div class="flex items-center gap-1 liquid-glass-subtle rounded-lg px-2 py-1">
+                            <input id="yt-lead-input" type="number" min="0" max="15" value="2" class="bg-transparent w-8 text-xs text-center outline-none text-amber-200">
+                            <span class="text-[10px] text-white/50">s</span>
+                        </div>
+                        <span class="text-[10px] text-white/45 hidden sm:inline">(bù độ trễ tải YT)</span>
+                    </div>
+                </div>
+
+                <!-- Đặt lịch theo giờ thực (00:00 giao thừa) -->
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-white/10">
                     <div class="flex flex-wrap items-center gap-2 text-xs">
                         <span class="text-white/70">Bắn đúng giờ:</span>
@@ -305,11 +345,6 @@
                         <button id="btn-cancel-schedule" class="liquid-glass-btn rounded-xl px-3 py-1.5 text-xs text-white/60 hover:text-white">Hủy</button>
                     </div>
                 </div>
-
-                <label class="flex items-center gap-2 text-xs text-amber-200/90 cursor-pointer">
-                    <input id="chk-yt-on-countdown" type="checkbox" checked class="accent-amber-400 rounded w-3.5 h-3.5">
-                    <span>Tự động phát nhạc YouTube (tại mốc thời gian đã chọn) khi hết đếm ngược</span>
-                </label>
             </div>
 
             <!-- TAB 4: Phát nhạc YouTube đồng bộ -->
@@ -355,6 +390,9 @@
             musicEnabled: false,
             autoLaunchOnPlace: true,
             ytOnCountdown: true,
+            ytLeadSec: 2,              // Phát sớm trước X giây để bù thời gian tải iframe YouTube
+            showDurationSec: 30,       // Thời lượng bắn liên tục sau khi hết đếm ngược
+            showIntensity: 'medium',   // light | medium | heavy
             currentYt: { videoId: '', startSec: 0, eventId: '' },
             scheduledTargetTs: null,
             scheduledCountdownStarted: false,
@@ -417,7 +455,18 @@
                 const remainMs = state.scheduledTargetTs - Date.now();
                 if (remainMs <= 10500 && remainMs > 0 && !state.scheduledCountdownStarted) {
                     state.scheduledCountdownStarted = true;
-                    startLocalCountdown(Math.max(1, Math.round(remainMs / 1000)), false, state.ytOnCountdown, 'Chúc mừng năm mới');
+                    startLocalCountdown(
+                        Math.max(1, Math.round(remainMs / 1000)),
+                        false,
+                        state.ytOnCountdown,
+                        'Chúc mừng năm mới',
+                        {
+                            ytStartSec: parseStartSeconds(document.getElementById('timer-yt-start-input').value),
+                            ytLeadSec: state.ytLeadSec,
+                            showDurationSec: state.showDurationSec,
+                            showIntensity: state.showIntensity
+                        }
+                    );
                 } else if (remainMs <= 0) {
                     state.scheduledTargetTs = null;
                     state.scheduledCountdownStarted = false;
@@ -744,7 +793,7 @@
             addLamp(i, -20.2); addLamp(-20.2, i); addLamp(20.2, i);
         }
 
-        // Mặt nước giảm chói phản xạ (dùng MeshStandardMaterial ổn định trên mọi GPU)
+        // Mặt nước giảm chói phản xạ
         const water = new THREE.Mesh(
             new THREE.PlaneGeometry(260, 260),
             new THREE.MeshStandardMaterial({ color: 0x060b16, roughness: 0.72, metalness: 0.18 })
@@ -950,7 +999,6 @@
             const colorObj = new THREE.Color(colorHex);
             playBurstSound(type === 'willow');
 
-            // Giới hạn đèn động & giảm cường độ để tránh chói nền đất
             if (dynamicLights.length >= MAX_DYNAMIC_LIGHTS) scene.remove(dynamicLights.shift().light);
             const light = new THREE.PointLight(colorObj, 4.2, 70, 1.8);
             light.position.copy(origin); scene.add(light);
@@ -1011,10 +1059,18 @@
         }
 
         // ============================================================
-        // 6. TỰ ĐỘNG BẮN & HẸN GIỜ
+        // 6. TỰ ĐỘNG BẮN, KỊCH BẢN THỜI LƯỢNG & HẸN GIỜ
         // ============================================================
         let autoTimer = null;
+        let showIntervalTimer = null;
+        let showEndTimer = null;
         const FW_TYPES = ['chrysanthemum', 'willow', 'saturn', 'palm', 'strobe', 'double', 'fountain'];
+
+        const INTENSITY_CONFIG = {
+            light:  { intervalMs: 1450, perWave: 1, label: 'Vừa' },
+            medium: { intervalMs: 850,  perWave: 2, label: 'Mạnh' },
+            heavy:  { intervalMs: 520,  perWave: 3, label: 'Cao trào dày' }
+        };
 
         function updateAutoFireLoop() {
             if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
@@ -1027,40 +1083,85 @@
             }, Math.max(500, state.autoInterval * 1000));
         }
 
-        function triggerGrandFinale(playAssignedYt = false) {
+        function stopFireworkShow() {
+            if (showIntervalTimer) { clearInterval(showIntervalTimer); showIntervalTimer = null; }
+            if (showEndTimer) { clearTimeout(showEndTimer); showEndTimer = null; }
+        }
+
+        function triggerGrandFinale(playAssignedYt = false, durationSec = 30, intensity = 'medium', ytStartOverride = null) {
+            stopFireworkShow();
             if (playAssignedYt) {
                 const ytId = extractYouTubeId(document.getElementById('yt-url-input').value) || state.currentYt.videoId;
-                const startSec = parseStartSeconds(document.getElementById('yt-start-input').value);
+                const startSec = ytStartOverride !== null
+                    ? parseStartSeconds(ytStartOverride)
+                    : parseStartSeconds(document.getElementById('timer-yt-start-input').value);
                 if (ytId) playYouTubeVideo(ytId, startSec, true);
             }
-            for (let i = 0; i < 6; i++) {
-                setTimeout(() => {
-                    const x = -12 + i * 4.8, z = (Math.random() - 0.5) * 8;
-                    const t = FW_TYPES[Math.floor(Math.random() * (FW_TYPES.length - 1))], c = resolveColor('random');
+
+            const cfg = INTENSITY_CONFIG[intensity] || INTENSITY_CONFIG.medium;
+            const durMs = Math.max(5, Math.min(600, parseInt(durationSec, 10) || 30)) * 1000;
+            showToast(`Khai hỏa ${Math.round(durMs / 1000)}s — cường độ ${cfg.label}`);
+
+            const fireWave = () => {
+                for (let k = 0; k < cfg.perWave; k++) {
+                    const x = (Math.random() - 0.5) * 26;
+                    const z = (Math.random() - 0.5) * 14;
+                    const t = FW_TYPES[Math.floor(Math.random() * (FW_TYPES.length - 1))];
+                    const c = resolveColor('random');
                     spawnFirework(x, z, t, c);
-                    broadcastFn({ kind: 'launch', x, z, fwType: t, color: c });
-                }, i * 240);
-            }
+                }
+            };
+
+            // Bắn ngay đợt mở màn
+            fireWave();
+            showIntervalTimer = setInterval(fireWave, cfg.intervalMs);
+            showEndTimer = setTimeout(() => {
+                stopFireworkShow();
+                showToast('Kết thúc màn pháo hoa!');
+            }, durMs);
         }
 
         let countdownInterval = null;
-        function startLocalCountdown(seconds, shouldBroadcast = true, ytOnCountdown = true, labelText = 'Sắp khai hỏa') {
+        function startLocalCountdown(seconds, shouldBroadcast = true, ytOnCountdown = true, labelText = 'Sắp khai hỏa', opts = {}) {
             if (countdownInterval) clearInterval(countdownInterval);
             let remain = Math.max(1, Math.floor(seconds));
+            const ytStartSec = typeof opts.ytStartSec === 'number' ? opts.ytStartSec : parseStartSeconds(document.getElementById('timer-yt-start-input').value);
+            const ytLeadSec = typeof opts.ytLeadSec === 'number' ? opts.ytLeadSec : (parseInt(document.getElementById('yt-lead-input').value, 10) || 0);
+            const showDurationSec = typeof opts.showDurationSec === 'number' ? opts.showDurationSec : (parseInt(document.getElementById('show-duration-input').value, 10) || 30);
+            const showIntensity = opts.showIntensity || state.showIntensity || 'medium';
+            let ytPreTriggered = false;
+
             const overlay = document.getElementById('countdown-overlay'), numEl = document.getElementById('countdown-number');
             document.getElementById('countdown-label').textContent = labelText;
             overlay.classList.remove('hidden');
+
+            const tryPreloadYt = (r) => {
+                if (!ytOnCountdown || ytPreTriggered || ytLeadSec <= 0) return;
+                if (r <= ytLeadSec && r > 0) {
+                    const ytId = extractYouTubeId(document.getElementById('yt-url-input').value) || state.currentYt.videoId;
+                    if (ytId) {
+                        ytPreTriggered = true;
+                        playYouTubeVideo(ytId, ytStartSec, false);
+                    }
+                }
+            };
+
             const tick = () => {
-                numEl.textContent = String(remain); numEl.classList.remove('countdown-pop'); void numEl.offsetWidth; numEl.classList.add('countdown-pop');
+                numEl.textContent = String(remain);
+                numEl.classList.remove('countdown-pop'); void numEl.offsetWidth; numEl.classList.add('countdown-pop');
+                tryPreloadYt(remain);
                 if (remain <= 0) {
                     clearInterval(countdownInterval); countdownInterval = null;
                     overlay.classList.add('hidden');
-                    triggerGrandFinale(Boolean(ytOnCountdown));
+                    triggerGrandFinale(Boolean(ytOnCountdown) && !ytPreTriggered, showDurationSec, showIntensity, ytStartSec);
                 }
                 remain--;
             };
-            tick(); countdownInterval = setInterval(tick, 1000);
-            if (shouldBroadcast) broadcastFn({ kind: 'countdown', seconds, ytOnCountdown });
+            tick();
+            countdownInterval = setInterval(tick, 1000);
+            if (shouldBroadcast) {
+                broadcastFn({ kind: 'countdown', seconds, ytOnCountdown, ytStartSec, ytLeadSec, showDurationSec, showIntensity });
+            }
         }
 
         // ============================================================
@@ -1218,23 +1319,77 @@
         document.getElementById('btn-clear-pads').addEventListener('click', () => { clearAllPadsLocal(); broadcastFn({ kind: 'clear_pads' }); });
         document.getElementById('auto-interval-slider').addEventListener('input', (e) => { state.autoInterval = parseFloat(e.target.value); document.getElementById('auto-interval-label').textContent = state.autoInterval.toFixed(1) + ' giây'; if (state.autoFire) updateAutoFireLoop(); });
         document.getElementById('btn-auto-toggle').addEventListener('click', (e) => { state.autoFire = !state.autoFire; e.target.textContent = state.autoFire ? 'Tắt tự động' : 'Bật tự động'; e.target.classList.toggle('active', state.autoFire); updateAutoFireLoop(); });
-        document.getElementById('btn-finale').addEventListener('click', () => triggerGrandFinale(false));
+        document.getElementById('btn-finale').addEventListener('click', () => triggerGrandFinale(false, state.showDurationSec, state.showIntensity));
         document.querySelectorAll('.palette-btn').forEach((btn) => btn.addEventListener('click', () => { document.querySelectorAll('.palette-btn').forEach((b) => b.classList.remove('active')); btn.classList.add('active'); state.colorPalette = btn.dataset.palette; }));
         document.querySelectorAll('.timer-preset').forEach((btn) => btn.addEventListener('click', () => { document.querySelectorAll('.timer-preset').forEach((b) => b.classList.remove('active')); btn.classList.add('active'); document.getElementById('custom-timer-input').value = btn.dataset.sec; }));
+
+        // Đồng bộ 2 chiều ô mốc thời gian YouTube giữa tab Hẹn giờ và tab Nhạc YT
+        const ytStartInput = document.getElementById('yt-start-input');
+        const timerYtStartInput = document.getElementById('timer-yt-start-input');
+        ytStartInput.addEventListener('input', () => { timerYtStartInput.value = ytStartInput.value; });
+        timerYtStartInput.addEventListener('input', () => { ytStartInput.value = timerYtStartInput.value; });
+
+        document.getElementById('yt-lead-input').addEventListener('change', (e) => {
+            state.ytLeadSec = Math.max(0, Math.min(15, parseInt(e.target.value, 10) || 0));
+            e.target.value = state.ytLeadSec;
+        });
+
+        // Chọn thời lượng & cường độ bắn
+        const showDurInput = document.getElementById('show-duration-input');
+        document.querySelectorAll('.show-dur-btn').forEach((btn) => btn.addEventListener('click', () => {
+            document.querySelectorAll('.show-dur-btn').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            state.showDurationSec = parseInt(btn.dataset.dur, 10) || 30;
+            showDurInput.value = state.showDurationSec;
+        }));
+        showDurInput.addEventListener('change', () => {
+            state.showDurationSec = Math.max(5, Math.min(600, parseInt(showDurInput.value, 10) || 30));
+            showDurInput.value = state.showDurationSec;
+            document.querySelectorAll('.show-dur-btn').forEach((b) => b.classList.toggle('active', parseInt(b.dataset.dur, 10) === state.showDurationSec));
+        });
+        document.querySelectorAll('.intensity-btn').forEach((btn) => btn.addEventListener('click', () => {
+            document.querySelectorAll('.intensity-btn').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            state.showIntensity = btn.dataset.intensity;
+        }));
+
         document.getElementById('chk-yt-on-countdown').addEventListener('change', (e) => { state.ytOnCountdown = e.target.checked; });
-        document.getElementById('btn-start-timer').addEventListener('click', () => startLocalCountdown(parseInt(document.getElementById('custom-timer-input').value, 10) || 10, true, state.ytOnCountdown));
+        document.getElementById('btn-start-timer').addEventListener('click', () => {
+            startLocalCountdown(
+                parseInt(document.getElementById('custom-timer-input').value, 10) || 10,
+                true,
+                state.ytOnCountdown,
+                'Sắp khai hỏa',
+                {
+                    ytStartSec: parseStartSeconds(timerYtStartInput.value),
+                    ytLeadSec: state.ytLeadSec,
+                    showDurationSec: state.showDurationSec,
+                    showIntensity: state.showIntensity
+                }
+            );
+        });
         document.getElementById('btn-set-midnight').addEventListener('click', () => { document.getElementById('schedule-time-input').value = '00:00:00'; showToast('Đã chọn mốc 00:00:00'); });
         document.getElementById('btn-apply-schedule').addEventListener('click', () => {
             const targetTs = computeNextTargetTimestamp(document.getElementById('schedule-time-input').value || '00:00:00');
+            const ytStartSec = parseStartSeconds(timerYtStartInput.value);
             state.scheduledTargetTs = targetTs; state.scheduledCountdownStarted = false; updateScheduleUI();
-            broadcastFn({ kind: 'schedule_set', targetTs, ytOnCountdown: state.ytOnCountdown });
+            broadcastFn({
+                kind: 'schedule_set',
+                targetTs,
+                ytOnCountdown: state.ytOnCountdown,
+                ytStartSec,
+                ytLeadSec: state.ytLeadSec,
+                showDurationSec: state.showDurationSec,
+                showIntensity: state.showIntensity
+            });
             showToast(`Đã đặt lịch bắn lúc ${formatHMS(new Date(targetTs))}`);
         });
         document.getElementById('btn-cancel-schedule').addEventListener('click', () => {
             state.scheduledTargetTs = null; state.scheduledCountdownStarted = false; updateScheduleUI();
+            stopFireworkShow();
             broadcastFn({ kind: 'schedule_cancel' }); showToast('Đã hủy lịch bắn');
         });
-        document.getElementById('btn-yt-play').addEventListener('click', () => playYouTubeVideo(extractYouTubeId(document.getElementById('yt-url-input').value), parseStartSeconds(document.getElementById('yt-start-input').value), true));
+        document.getElementById('btn-yt-play').addEventListener('click', () => playYouTubeVideo(extractYouTubeId(document.getElementById('yt-url-input').value), parseStartSeconds(ytStartInput.value), true));
         document.getElementById('btn-yt-unmute-reload').addEventListener('click', () => { if (state.currentYt.videoId) document.getElementById('yt-iframe').src = buildYtEmbedUrl(state.currentYt.videoId, state.currentYt.startSec); });
         document.getElementById('btn-yt-stop').addEventListener('click', () => stopYouTubeVideo(true));
         document.getElementById('btn-yt-hide').addEventListener('click', () => document.getElementById('yt-player-wrapper').classList.add('hidden'));
@@ -1305,11 +1460,37 @@
                         if (ev.kind === 'launch') spawnFirework(ev.x, ev.z, ev.fwType, ev.color);
                         else if (ev.kind === 'place_pad') createLaunchPadMesh(ev.x, ev.z, ev.fwType, ev.color, ev.padId);
                         else if (ev.kind === 'clear_pads') clearAllPadsLocal();
-                        else if (ev.kind === 'countdown') startLocalCountdown(ev.seconds, false, ev.ytOnCountdown);
-                        else if (ev.kind === 'schedule_set') { state.scheduledTargetTs = ev.targetTs; state.scheduledCountdownStarted = false; state.ytOnCountdown = ev.ytOnCountdown !== false; updateScheduleUI(); showToast(`Đã đồng bộ lịch bắn lúc ${formatHMS(new Date(ev.targetTs))}`); }
-                        else if (ev.kind === 'schedule_cancel') { state.scheduledTargetTs = null; state.scheduledCountdownStarted = false; updateScheduleUI(); }
+                        else if (ev.kind === 'countdown') {
+                            startLocalCountdown(ev.seconds, false, ev.ytOnCountdown, 'Sắp khai hỏa', {
+                                ytStartSec: ev.ytStartSec,
+                                ytLeadSec: ev.ytLeadSec,
+                                showDurationSec: ev.showDurationSec,
+                                showIntensity: ev.showIntensity
+                            });
+                        }
+                        else if (ev.kind === 'schedule_set') {
+                            state.scheduledTargetTs = ev.targetTs;
+                            state.scheduledCountdownStarted = false;
+                            state.ytOnCountdown = ev.ytOnCountdown !== false;
+                            if (typeof ev.ytLeadSec === 'number') { state.ytLeadSec = ev.ytLeadSec; document.getElementById('yt-lead-input').value = ev.ytLeadSec; }
+                            if (typeof ev.showDurationSec === 'number') { state.showDurationSec = ev.showDurationSec; document.getElementById('show-duration-input').value = ev.showDurationSec; }
+                            if (ev.showIntensity) {
+                                state.showIntensity = ev.showIntensity;
+                                document.querySelectorAll('.intensity-btn').forEach((b) => b.classList.toggle('active', b.dataset.intensity === ev.showIntensity));
+                            }
+                            if (typeof ev.ytStartSec === 'number') {
+                                timerYtStartInput.value = String(ev.ytStartSec);
+                                ytStartInput.value = String(ev.ytStartSec);
+                            }
+                            updateScheduleUI();
+                            showToast(`Đã đồng bộ lịch bắn lúc ${formatHMS(new Date(ev.targetTs))}`);
+                        }
+                        else if (ev.kind === 'schedule_cancel') { state.scheduledTargetTs = null; state.scheduledCountdownStarted = false; stopFireworkShow(); updateScheduleUI(); }
                         else if (ev.kind === 'music_toggle') setMusicState(ev.enabled, false);
-                        else if (ev.kind === 'yt_play') playYouTubeVideo(ev.videoId, ev.startSec, false, ch.doc.id);
+                        else if (ev.kind === 'yt_play') {
+                            const elapsed = Math.max(0, Math.floor((Date.now() - (ev.timestamp || Date.now())) / 1000));
+                            playYouTubeVideo(ev.videoId, (ev.startSec || 0) + elapsed, false, ch.doc.id);
+                        }
                         else if (ev.kind === 'yt_stop') stopYouTubeVideo(false);
                     });
                 });
