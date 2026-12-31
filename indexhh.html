@@ -1,0 +1,1513 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pháo Hoa 3D — Không Gian Hình Khối</title>
+    <!-- Font Manrope từ Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- Three.js Post-Processing (EffectComposer + UnrealBloomPass) -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+    <style>
+        * {
+            font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #05070d;
+            color: #f8fafc;
+            user-select: none;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        .liquid-glass {
+            background: rgba(12, 16, 28, 0.42);
+            backdrop-filter: blur(22px) saturate(140%);
+            -webkit-backdrop-filter: blur(22px) saturate(140%);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+        }
+        .liquid-glass-subtle {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .liquid-glass-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .liquid-glass-btn:hover {
+            background: rgba(255, 255, 255, 0.16);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+        .liquid-glass-btn:active {
+            transform: scale(0.97);
+        }
+        .liquid-glass-btn.active {
+            background: rgba(255, 255, 255, 0.92);
+            color: #090d16;
+            border-color: #ffffff;
+            font-weight: 600;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.25);
+        }
+        input[type="range"].glass-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 4px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.18);
+            outline: none;
+        }
+        input[type="range"].glass-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 0 12px rgba(255, 255, 255, 0.6);
+            cursor: pointer;
+            border: 2px solid rgba(15, 23, 42, 0.5);
+        }
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 999px; }
+        @keyframes pulseScale {
+            0% { transform: scale(0.85); opacity: 0; }
+            25% { transform: scale(1.05); opacity: 1; }
+            85% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(1.15); opacity: 0; }
+        }
+        .countdown-pop { animation: pulseScale 0.95s ease-out forwards; }
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    </style>
+</head>
+<body>
+    <!-- Vùng render WebGL Three.js -->
+    <div id="canvas-container"></div>
+
+    <!-- Modal nhập tên khi mở link lần đầu -->
+    <div id="name-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
+        <div class="liquid-glass rounded-3xl p-7 max-w-sm w-full">
+            <h2 class="text-lg font-semibold tracking-tight mb-1">Nhập tên của bạn</h2>
+            <p class="text-xs text-white/65 mb-4">Tên này sẽ hiển thị trên nhân vật 3D và danh sách tối đa 10 người trong phòng.</p>
+            <input id="modal-name-input" type="text" maxlength="16" placeholder="Ví dụ: Kiên, Rhino, Lan..."
+                class="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-sm text-white placeholder-white/40 outline-none focus:border-white/50 mb-3">
+            <button id="btn-modal-name-save" class="w-full py-3 rounded-xl liquid-glass-btn active text-sm">Vào phòng</button>
+        </div>
+    </div>
+
+    <!-- Lớp phủ đếm ngược lớn giữa màn hình -->
+    <div id="countdown-overlay" class="fixed inset-0 z-30 flex flex-col items-center justify-center pointer-events-none hidden">
+        <div id="countdown-number" class="text-[120px] sm:text-[180px] font-light tracking-tighter text-white drop-shadow-[0_0_40px_rgba(255,255,255,0.45)]">10</div>
+        <div id="countdown-label" class="text-xs uppercase tracking-[0.35em] text-white/70 mt-2">Sắp khai hỏa</div>
+    </div>
+
+    <!-- Thông báo nổi -->
+    <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Màn hình chặn khi phòng đầy 10/10 -->
+    <div id="room-full-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-md p-4">
+        <div class="liquid-glass rounded-3xl p-8 max-w-sm w-full text-center">
+            <h2 class="text-xl font-semibold tracking-tight mb-2">Phòng đã đầy (10/10)</h2>
+            <p class="text-sm text-white/70 mb-6 leading-relaxed">Không gian hiện đã đạt tối đa 10 người tham gia cùng lúc. Bạn có thể chờ trong giây lát hoặc thử kết nối lại.</p>
+            <button id="btn-retry-join" class="w-full py-3 rounded-2xl liquid-glass-btn active text-sm font-medium">Thử kết nối lại</button>
+        </div>
+    </div>
+
+    <!-- Trình phát YouTube đồng bộ -->
+    <div id="yt-player-wrapper" class="fixed top-20 left-4 z-20 hidden pointer-events-auto">
+        <div class="liquid-glass rounded-2xl p-2 w-64">
+            <div class="flex items-center justify-between px-1 pb-1.5 gap-2">
+                <span class="text-[10px] uppercase tracking-wider text-white/60 truncate">Nhạc YouTube đồng bộ</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button id="btn-yt-unmute-reload" class="text-[10px] px-2 py-0.5 rounded bg-amber-400/20 text-amber-200 hover:bg-amber-400/30">Phát lại</button>
+                    <button id="btn-yt-hide" class="text-[10px] text-white/50 hover:text-white px-1">Ẩn</button>
+                </div>
+            </div>
+            <div class="rounded-xl overflow-hidden bg-black aspect-video">
+                <iframe id="yt-iframe" class="w-full h-full" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+            </div>
+        </div>
+    </div>
+
+    <!-- HEADER -->
+    <div class="fixed top-4 left-4 right-4 z-20 flex items-start justify-between pointer-events-none gap-3">
+        <!-- Góc trái: Tên ứng dụng & Tên người chơi -->
+        <div class="liquid-glass rounded-2xl px-4 py-2.5 pointer-events-auto flex items-center gap-3">
+            <div class="w-2.5 h-2.5 rounded-full" id="my-color-dot" style="background:#38bdf8; box-shadow: 0 0 10px #38bdf8;"></div>
+            <div>
+                <div class="text-[11px] uppercase tracking-[0.2em] text-white/50 font-medium">Không gian pháo hoa</div>
+                <div class="flex items-center gap-2">
+                    <input id="player-name-input" type="text" maxlength="16" class="bg-transparent text-sm font-medium text-white outline-none w-28 sm:w-36 border-b border-transparent focus:border-white/40 transition-colors" value="" placeholder="Nhập tên..." title="Nhấp để đổi tên">
+                    <button id="btn-open-name-modal" class="text-[10px] px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-white/80">Đổi tên</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Giữa: Đồng hồ thời gian thực -->
+        <div class="hidden md:flex flex-col items-center liquid-glass rounded-2xl px-5 py-2 pointer-events-auto">
+            <div id="live-clock" class="text-base font-semibold tracking-wider text-white tabular-nums">--:--:--</div>
+            <div id="schedule-status" class="text-[10px] uppercase tracking-[0.18em] text-amber-300/90">Chưa đặt lịch bắn</div>
+        </div>
+
+        <!-- Góc phải -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <button id="btn-invite" class="liquid-glass rounded-2xl px-3.5 py-2.5 text-xs font-medium tracking-wide text-sky-200 hover:text-white transition-colors">Mời bạn</button>
+            <button id="btn-music" class="liquid-glass rounded-2xl px-3.5 py-2.5 text-xs font-medium tracking-wide text-amber-200 hover:text-white transition-colors">Nhạc: Tắt</button>
+            <button id="btn-sound" class="liquid-glass rounded-2xl px-3.5 py-2.5 text-xs font-medium tracking-wide text-white/80 hover:text-white transition-colors">Âm thanh: Tắt</button>
+            <div class="relative">
+                <button id="btn-players-toggle" class="liquid-glass rounded-2xl px-4 py-2.5 text-xs font-medium tracking-wide flex items-center gap-2">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                    <span id="player-count-label">1/10 Trực tuyến</span>
+                </button>
+                <div id="players-panel" class="hidden absolute right-0 mt-2 w-60 liquid-glass rounded-2xl p-3">
+                    <div class="flex items-center justify-between px-2 pb-2 mb-2 border-b border-white/10">
+                        <span class="text-[11px] uppercase tracking-[0.18em] text-white/50">Người trong phòng</span>
+                        <span id="connection-mode" class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-white/70">Đang đồng bộ</span>
+                    </div>
+                    <div id="players-list" class="max-h-56 overflow-y-auto space-y-1"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- THANH CÔNG CỤ ĐIỀU KHIỂN -->
+    <div class="fixed bottom-4 left-4 right-4 z-20 flex flex-col items-center pointer-events-none">
+        <button id="btn-toggle-toolbar" class="pointer-events-auto mb-2 liquid-glass rounded-full px-4 py-1.5 text-[11px] uppercase tracking-[0.2em] text-white/70 hover:text-white transition-all">
+            Thu gọn bảng điều khiển
+        </button>
+
+        <div id="toolbar-panel" class="pointer-events-auto liquid-glass rounded-3xl p-4 w-full max-w-3xl transition-all duration-300 max-h-[65vh] overflow-y-auto">
+            <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-white/10">
+                <div class="flex gap-1.5 w-full sm:w-auto overflow-x-auto">
+                    <button data-tab="manual" class="tab-btn liquid-glass-btn active rounded-xl px-3.5 py-2 text-xs whitespace-nowrap">Cắm & Bắn</button>
+                    <button data-tab="auto" class="tab-btn liquid-glass-btn rounded-xl px-3.5 py-2 text-xs whitespace-nowrap">Tự động</button>
+                    <button data-tab="timer" class="tab-btn liquid-glass-btn rounded-xl px-3.5 py-2 text-xs whitespace-nowrap">Hẹn giờ</button>
+                    <button data-tab="music" class="tab-btn liquid-glass-btn rounded-xl px-3.5 py-2 text-xs whitespace-nowrap">Nhạc YT</button>
+                </div>
+                <div class="hidden sm:block text-[11px] text-white/45 tracking-wide">Nhấp lên mặt đất để đặt bệ phóng</div>
+            </div>
+
+            <!-- TAB 1: Cắm & Bắn thủ công -->
+            <div id="tab-manual" class="tab-content space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex flex-wrap gap-1.5">
+                        <button data-type="chrysanthemum" class="fw-type-btn liquid-glass-btn active rounded-xl px-3 py-1.5 text-xs">Hoa cúc</button>
+                        <button data-type="willow" class="fw-type-btn liquid-glass-btn rounded-xl px-3 py-1.5 text-xs">Liễu rủ</button>
+                        <button data-type="fountain" class="fw-type-btn liquid-glass-btn rounded-xl px-3 py-1.5 text-xs">Phun mặt đất</button>
+                        <button data-type="double" class="fw-type-btn liquid-glass-btn rounded-xl px-3 py-1.5 text-xs">Nổ kép</button>
+                        <button data-type="saturn" class="fw-type-btn liquid-glass-btn rounded-xl px-3 py-1.5 text-xs">Vòng Saturn</button>
+                        <button data-type="strobe" class="fw-type-btn liquid-glass-btn rounded-xl px-3 py-1.5 text-xs">Lấp lánh</button>
+                        <button data-type="palm" class="fw-type-btn liquid-glass-btn rounded-xl px-3 py-1.5 text-xs">Tán cọ</button>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0" id="color-picker">
+                        <button data-color="#f87171" class="color-btn w-6 h-6 rounded-full ring-2 ring-white ring-offset-2 ring-offset-[#0b1020] transition-transform" style="background:#f87171;"></button>
+                        <button data-color="#fbbf24" class="color-btn w-6 h-6 rounded-full opacity-75 hover:opacity-100 transition-transform" style="background:#fbbf24;"></button>
+                        <button data-color="#34d399" class="color-btn w-6 h-6 rounded-full opacity-75 hover:opacity-100 transition-transform" style="background:#34d399;"></button>
+                        <button data-color="#38bdf8" class="color-btn w-6 h-6 rounded-full opacity-75 hover:opacity-100 transition-transform" style="background:#38bdf8;"></button>
+                        <button data-color="#c084fc" class="color-btn w-6 h-6 rounded-full opacity-75 hover:opacity-100 transition-transform" style="background:#c084fc;"></button>
+                        <button data-color="#f8fafc" class="color-btn w-6 h-6 rounded-full opacity-75 hover:opacity-100 transition-transform" style="background:#f8fafc;"></button>
+                        <button data-color="random" class="color-btn px-2 h-6 rounded-full text-[10px] liquid-glass-btn" title="Ngẫu nhiên">Mix</button>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <label class="flex items-center gap-2 text-xs text-white/75 cursor-pointer">
+                        <input id="chk-auto-launch-on-place" type="checkbox" checked class="accent-white rounded w-3.5 h-3.5">
+                        <span>Tự bắn ngay sau khi cắm</span>
+                    </label>
+                    <div class="flex items-center gap-2">
+                        <button id="btn-launch-all" class="liquid-glass-btn rounded-xl px-4 py-2 text-xs font-medium">Bắn tất cả bệ (<span id="pad-count">0</span>)</button>
+                        <button id="btn-clear-pads" class="liquid-glass-btn rounded-xl px-3 py-2 text-xs text-white/60 hover:text-white">Dọn bệ</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: Tự động -->
+            <div id="tab-auto" class="tab-content hidden space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="flex-1 space-y-2">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="text-white/70">Nhịp điệu các đợt kịch bản</span>
+                            <span id="auto-interval-label" class="font-semibold text-white">1.4 giây</span>
+                        </div>
+                        <input id="auto-interval-slider" type="range" min="0.5" max="5.0" step="0.1" value="1.4" class="glass-slider">
+                        <div class="flex justify-between text-[10px] text-white/40">
+                            <span>Cao trào dày (0.5s)</span>
+                            <span>Thư giãn (5.0s)</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="btn-auto-toggle" class="liquid-glass-btn rounded-2xl px-5 py-3 text-xs font-medium min-w-[140px]">Bật tự động</button>
+                        <button id="btn-finale" class="liquid-glass-btn rounded-2xl px-4 py-3 text-xs font-medium bg-amber-500/20 border-amber-300/30 text-amber-100 hover:bg-amber-400/30">Cao trào</button>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span class="text-[11px] text-white/50 mr-1">Phối màu:</span>
+                    <button data-palette="vibrant" class="palette-btn liquid-glass-btn active rounded-lg px-2.5 py-1 text-[11px]">Ngẫu nhiên rực rỡ</button>
+                    <button data-palette="tet" class="palette-btn liquid-glass-btn rounded-lg px-2.5 py-1 text-[11px]">Vàng - Đỏ Tết</button>
+                    <button data-palette="cyberpunk" class="palette-btn liquid-glass-btn rounded-lg px-2.5 py-1 text-[11px]">Xanh - Tím Cyberpunk</button>
+                    <button data-palette="pastel" class="palette-btn liquid-glass-btn rounded-lg px-2.5 py-1 text-[11px]">Pastel dịu</button>
+                </div>
+            </div>
+
+            <!-- TAB 3: Hẹn giờ, Kịch bản bắn & Đồng bộ nhạc YouTube -->
+            <div id="tab-timer" class="tab-content hidden space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button data-sec="5" class="timer-preset liquid-glass-btn rounded-xl px-3 py-1.5 text-xs">5 giây</button>
+                        <button data-sec="10" class="timer-preset liquid-glass-btn active rounded-xl px-3 py-1.5 text-xs">10 giây</button>
+                        <button data-sec="30" class="timer-preset liquid-glass-btn rounded-xl px-3 py-1.5 text-xs">30 giây</button>
+                        <div class="flex items-center gap-1.5 liquid-glass-subtle rounded-xl px-2.5 py-1.5">
+                            <input id="custom-timer-input" type="number" min="1" max="300" value="10" class="bg-transparent w-11 text-xs text-center outline-none text-white">
+                            <span class="text-[11px] text-white/50">giây</span>
+                        </div>
+                    </div>
+                    <button id="btn-start-timer" class="liquid-glass-btn active rounded-2xl px-5 py-2 text-xs font-medium">Bắt đầu đếm ngược</button>
+                </div>
+
+                <!-- Tùy chỉnh thời lượng & cường độ bắn sau khi hết đếm ngược -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-white/10">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[11px] text-white/70 mr-1">Bắn trong:</span>
+                        <button data-dur="15" class="show-dur-btn liquid-glass-btn rounded-lg px-2 py-1 text-[11px]">15s</button>
+                        <button data-dur="30" class="show-dur-btn liquid-glass-btn active rounded-lg px-2 py-1 text-[11px]">30s</button>
+                        <button data-dur="60" class="show-dur-btn liquid-glass-btn rounded-lg px-2 py-1 text-[11px]">60s</button>
+                        <button data-dur="120" class="show-dur-btn liquid-glass-btn rounded-lg px-2 py-1 text-[11px]">2p</button>
+                        <div class="flex items-center gap-1 liquid-glass-subtle rounded-lg px-2 py-1">
+                            <input id="show-duration-input" type="number" min="5" max="600" value="30" class="bg-transparent w-10 text-[11px] text-center outline-none text-white">
+                            <span class="text-[10px] text-white/50">s</span>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 sm:justify-end">
+                        <span class="text-[11px] text-white/70 mr-1">Cường độ:</span>
+                        <button data-intensity="light" class="intensity-btn liquid-glass-btn rounded-lg px-2.5 py-1 text-[11px]">Vừa</button>
+                        <button data-intensity="medium" class="intensity-btn liquid-glass-btn active rounded-lg px-2.5 py-1 text-[11px]">Mạnh</button>
+                        <button data-intensity="heavy" class="intensity-btn liquid-glass-btn rounded-lg px-2.5 py-1 text-[11px]">Cao trào dày</button>
+                    </div>
+                </div>
+
+                <!-- Đồng bộ nhạc YouTube khi đếm ngược -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-white/10">
+                    <label class="flex items-center gap-2 text-xs text-amber-200/90 cursor-pointer">
+                        <input id="chk-yt-on-countdown" type="checkbox" checked class="accent-amber-400 rounded w-3.5 h-3.5">
+                        <span>Tự phát YouTube</span>
+                    </label>
+                    <div class="flex flex-wrap items-center gap-2 text-[11px]">
+                        <span class="text-white/60">Mốc nhạc:</span>
+                        <input id="timer-yt-start-input" type="text" value="0" placeholder="0 hoặc 01:30" class="w-20 bg-white/10 border border-white/20 rounded-lg px-2 py-1 text-xs text-center text-white outline-none focus:border-amber-300">
+                        <span class="text-white/60">Phát sớm:</span>
+                        <div class="flex items-center gap-1 liquid-glass-subtle rounded-lg px-2 py-1">
+                            <input id="yt-lead-input" type="number" min="0" max="15" value="2" class="bg-transparent w-8 text-xs text-center outline-none text-amber-200">
+                            <span class="text-[10px] text-white/50">s</span>
+                        </div>
+                        <span class="text-[10px] text-white/45 hidden sm:inline">(bù độ trễ tải YT)</span>
+                    </div>
+                </div>
+
+                <!-- Đặt lịch theo giờ thực (00:00 giao thừa) -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-white/10">
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                        <span class="text-white/70">Bắn đúng giờ:</span>
+                        <input id="schedule-time-input" type="time" step="1" value="00:00:00"
+                            class="bg-white/10 border border-white/20 rounded-xl px-3 py-1.5 text-xs text-white outline-none focus:border-amber-300">
+                        <button id="btn-set-midnight" class="liquid-glass-btn rounded-xl px-3 py-1.5 text-xs bg-amber-500/20 border-amber-300/40 text-amber-200 hover:bg-amber-400/30">
+                            Giao thừa 00:00
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="btn-apply-schedule" class="liquid-glass-btn active rounded-xl px-4 py-1.5 text-xs">Đặt lịch cả phòng</button>
+                        <button id="btn-cancel-schedule" class="liquid-glass-btn rounded-xl px-3 py-1.5 text-xs text-white/60 hover:text-white">Hủy</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: Phát nhạc YouTube đồng bộ -->
+            <div id="tab-music" class="tab-content hidden space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+                    <input id="yt-url-input" type="text" placeholder="Dán link YouTube (vd: https://youtu.be/...)" class="flex-1 bg-white/5 border border-white/15 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-white/40 outline-none focus:border-white/40">
+                    <input id="yt-start-input" type="text" value="0" placeholder="Mốc (s hoặc mm:ss)" title="Mốc thời gian bắt đầu (vd: 45 hoặc 01:30)" class="w-28 bg-white/5 border border-white/15 rounded-xl px-3 py-2.5 text-xs text-center text-white placeholder-white/40 outline-none focus:border-white/40">
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button id="btn-yt-play" class="liquid-glass-btn active rounded-xl px-4 py-2.5 text-xs font-medium">Phát cả phòng</button>
+                        <button id="btn-yt-stop" class="liquid-glass-btn rounded-xl px-3.5 py-2.5 text-xs text-white/70 hover:text-white">Dừng</button>
+                    </div>
+                </div>
+                <div class="text-[11px] text-white/50">Nhập mốc bắt đầu dạng giây (vd: <code class="text-white/75">60</code>) hoặc <code class="text-white/75">mm:ss</code> (vd: <code class="text-white/75">01:15</code>). Nếu trình duyệt chặn tiếng tự động, bấm <b>Phát lại</b> trên khung YouTube.</div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // ============================================================
+        // 1. CẤU HÌNH & TRẠNG THÁI (GIỮ ĐỦ TÍNH NĂNG GỐC + BẢN VÁ)
+        // ============================================================
+        const MAX_PLAYERS = 10;
+        const MAX_ACTIVE_BURSTS = 12;      // Chống lag: tối đa 12 pháo đang hoạt động
+        const MAX_DYNAMIC_LIGHTS = 4;      // Chống lag: tối đa 4 đèn chiếu động
+        const LAUNCH_COOLDOWN_MS = 220;    // Chống spam bắn gây giật
+        const PLAYER_COLORS = ['#f87171', '#fb923c', '#fbbf24', '#34d399', '#2dd4bf', '#38bdf8', '#818cf8', '#c084fc', '#f472b6', '#e2e8f0'];
+        const roomId = new URLSearchParams(window.location.search).get('room') || 'quang-truong-chinh';
+        const savedName = (localStorage.getItem('fw_player_name') || '').trim();
+
+        const state = {
+            userId: localStorage.getItem('fw_uid') || ('local-' + Math.random().toString(36).slice(2, 9)),
+            playerName: savedName,
+            playerColor: localStorage.getItem('fw_color') || PLAYER_COLORS[Math.floor(Math.random() * PLAYER_COLORS.length)],
+            isOnline: false,
+            roomFull: false,
+            players: {},
+            selectedType: 'chrysanthemum',
+            selectedColor: '#f87171',
+            colorPalette: 'vibrant',
+            autoFire: false,
+            autoInterval: 1.4,
+            soundEnabled: false,
+            musicEnabled: false,
+            autoLaunchOnPlace: true,
+            ytOnCountdown: true,
+            ytLeadSec: 2,              // Phát sớm trước X giây để bù thời gian tải iframe YouTube
+            showDurationSec: 30,       // Thời lượng bắn liên tục sau khi hết đếm ngược
+            showIntensity: 'medium',   // light | medium | heavy
+            currentYt: { videoId: '', startSec: 0, eventId: '' },
+            scheduledTargetTs: null,
+            scheduledCountdownStarted: false,
+            lastLaunchAt: 0,
+            pads: [],
+            playerPos: { x: (Math.random() - 0.5) * 16, z: 10 + Math.random() * 8 }
+        };
+        localStorage.setItem('fw_uid', state.userId);
+        localStorage.setItem('fw_color', state.playerColor);
+
+        const playerAvatars = {};
+        const processedEventIds = new Set();
+        const sessionStartTime = Date.now();
+        let db = null;
+        let auth = null;
+        let heartbeatTimer = null;
+        let broadcastFn = async () => {};
+        let updatePresenceFn = async () => {};
+
+        function effectiveName() {
+            return (state.playerName || '').trim() || 'Khách';
+        }
+
+        function formatHMS(dateObj) {
+            const p = (n) => String(n).padStart(2, '0');
+            return `${p(dateObj.getHours())}:${p(dateObj.getMinutes())}:${p(dateObj.getSeconds())}`;
+        }
+
+        function computeNextTargetTimestamp(timeStr) {
+            const parts = String(timeStr || '00:00:00').split(':').map((n) => parseInt(n, 10) || 0);
+            const h = Math.min(23, Math.max(0, parts[0] || 0));
+            const m = Math.min(59, Math.max(0, parts[1] || 0));
+            const s = Math.min(59, Math.max(0, parts[2] || 0));
+            const now = new Date();
+            const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, s, 0);
+            if (target.getTime() <= now.getTime() + 1000) {
+                target.setDate(target.getDate() + 1);
+            }
+            return target.getTime();
+        }
+
+        function updateScheduleUI() {
+            const statusEl = document.getElementById('schedule-status');
+            if (!statusEl) return;
+            if (!state.scheduledTargetTs) {
+                statusEl.textContent = 'Chưa đặt lịch bắn';
+                return;
+            }
+            const diffSec = Math.max(0, Math.ceil((state.scheduledTargetTs - Date.now()) / 1000));
+            const targetStr = formatHMS(new Date(state.scheduledTargetTs));
+            const p = (n) => String(n).padStart(2, '0');
+            statusEl.textContent = `Hẹn ${targetStr} (còn ${p(Math.floor(diffSec / 3600))}:${p(Math.floor((diffSec % 3600) / 60))}:${p(diffSec % 60)})`;
+        }
+
+        setInterval(() => {
+            const clockEl = document.getElementById('live-clock');
+            if (clockEl) clockEl.textContent = formatHMS(new Date());
+            updateScheduleUI();
+            if (state.scheduledTargetTs) {
+                const remainMs = state.scheduledTargetTs - Date.now();
+                if (remainMs <= 10500 && remainMs > 0 && !state.scheduledCountdownStarted) {
+                    state.scheduledCountdownStarted = true;
+                    startLocalCountdown(
+                        Math.max(1, Math.round(remainMs / 1000)),
+                        false,
+                        state.ytOnCountdown,
+                        'Chúc mừng năm mới',
+                        {
+                            ytStartSec: parseStartSeconds(document.getElementById('timer-yt-start-input').value),
+                            ytLeadSec: state.ytLeadSec,
+                            showDurationSec: state.showDurationSec,
+                            showIntensity: state.showIntensity
+                        }
+                    );
+                } else if (remainMs <= 0) {
+                    state.scheduledTargetTs = null;
+                    state.scheduledCountdownStarted = false;
+                    updateScheduleUI();
+                }
+            }
+        }, 500);
+
+        function showToast(msg) {
+            const tc = document.getElementById('toast-container');
+            if (!tc) return;
+            const el = document.createElement('div');
+            el.className = 'liquid-glass rounded-xl px-4 py-2 text-xs text-white/95 shadow-lg';
+            el.textContent = msg;
+            tc.appendChild(el);
+            setTimeout(() => el.remove(), 2600);
+        }
+
+        function setModalVisible(el, visible) {
+            if (!el) return;
+            el.classList.toggle('hidden', !visible);
+            el.style.display = visible ? 'flex' : 'none';
+        }
+
+        function renderPlayersUI() {
+            const entries = Object.entries(state.players);
+            document.getElementById('player-count-label').textContent = `${Math.max(1, entries.length)}/${MAX_PLAYERS} Trực tuyến`;
+            const listEl = document.getElementById('players-list');
+            listEl.innerHTML = '';
+            const renderList = entries.length ? entries : [[state.userId, { name: effectiveName(), color: state.playerColor }]];
+            renderList.forEach(([id, p]) => {
+                const isMe = id === state.userId;
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between px-2 py-1.5 rounded-xl hover:bg-white/5 transition-colors';
+                row.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-2 h-2 rounded-full shrink-0" style="background:${p.color}; box-shadow:0 0 8px ${p.color}"></span>
+                        <span class="text-xs text-white/90 truncate">${p.name}</span>
+                    </div>
+                    ${isMe ? '<span class="text-[10px] text-white/40 uppercase tracking-wider">Bạn</span>' : ''}
+                `;
+                listEl.appendChild(row);
+            });
+        }
+
+        // ============================================================
+        // 2. TỔNG HỢP ÂM THANH & YOUTUBE ĐỒNG BỘ
+        // ============================================================
+        let audioCtx = null;
+        let musicTimer = null;
+        let musicStep = 0;
+
+        const MUSIC_CHORDS = [
+            [261.63, 329.63, 392.00, 523.25],
+            [220.00, 261.63, 329.63, 440.00],
+            [174.61, 220.00, 261.63, 349.23],
+            [196.00, 246.94, 293.66, 392.00]
+        ];
+        const MUSIC_MELODY = [523.25, 659.25, 783.99, 659.25, 587.33, 523.25, 440.00, 523.25];
+
+        function ensureAudio(force = false) {
+            if (!force && !state.soundEnabled && !state.musicEnabled) return false;
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            return true;
+        }
+
+        function playMusicTick() {
+            if (!state.musicEnabled || !ensureAudio(true)) return;
+            const now = audioCtx.currentTime;
+            const chord = MUSIC_CHORDS[Math.floor(musicStep / 2) % MUSIC_CHORDS.length];
+            const noteFreq = MUSIC_MELODY[musicStep % MUSIC_MELODY.length];
+
+            if (musicStep % 2 === 0) {
+                chord.forEach((f) => {
+                    const osc = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(f * 0.5, now);
+                    g.gain.setValueAtTime(0.001, now);
+                    g.gain.linearRampToValueAtTime(0.018, now + 0.35);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + 1.8);
+                    osc.connect(g); g.connect(audioCtx.destination);
+                    osc.start(now); osc.stop(now + 1.85);
+                });
+            }
+
+            const mOsc = audioCtx.createOscillator();
+            const mGain = audioCtx.createGain();
+            mOsc.type = 'triangle';
+            mOsc.frequency.setValueAtTime(noteFreq, now);
+            mGain.gain.setValueAtTime(0.001, now);
+            mGain.gain.linearRampToValueAtTime(0.032, now + 0.04);
+            mGain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+            mOsc.connect(mGain); mGain.connect(audioCtx.destination);
+            mOsc.start(now); mOsc.stop(now + 0.9);
+            musicStep++;
+        }
+
+        function setMusicState(enabled, shouldBroadcast = true) {
+            state.musicEnabled = enabled;
+            const btn = document.getElementById('btn-music');
+            if (btn) btn.textContent = enabled ? 'Nhạc: Bật' : 'Nhạc: Tắt';
+            if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+            if (enabled) { ensureAudio(true); playMusicTick(); musicTimer = setInterval(playMusicTick, 850); }
+            if (shouldBroadcast) broadcastFn({ kind: 'music_toggle', enabled });
+        }
+
+        function extractYouTubeId(input) {
+            const raw = (input || '').trim();
+            if (!raw) return null;
+            if (/^[a-zA-Z0-9_-]{11}$/.test(raw)) return raw;
+            const match = raw.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|live\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+            return match ? match[1] : null;
+        }
+
+        function parseStartSeconds(rawVal) {
+            if (typeof rawVal === 'number') return Math.max(0, Math.floor(rawVal));
+            const s = String(rawVal || '').trim();
+            if (!s) return 0;
+            if (s.includes(':')) {
+                const parts = s.split(':').map((n) => parseInt(n, 10));
+                if (parts.length === 2 && !parts.some(Number.isNaN)) return Math.max(0, parts[0] * 60 + parts[1]);
+                if (parts.length === 3 && !parts.some(Number.isNaN)) return Math.max(0, parts[0] * 3600 + parts[1] * 60 + parts[2]);
+            }
+            const sec = parseInt(s, 10);
+            return Number.isNaN(sec) ? 0 : Math.max(0, sec);
+        }
+
+        function buildYtEmbedUrl(videoId, startSec) {
+            return `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&start=${Math.max(0, Math.floor(startSec || 0))}&rel=0&playsinline=1`;
+        }
+
+        function playYouTubeVideo(videoId, startSec = 0, shouldBroadcast = true, eventKey = '') {
+            if (!videoId) { showToast('Link YouTube không hợp lệ!'); return; }
+            const sec = parseStartSeconds(startSec);
+            const dedupeKey = eventKey || `${videoId}_${sec}_${Date.now()}`;
+            if (state.currentYt.eventId === dedupeKey) return;
+
+            state.currentYt = { videoId, startSec: sec, eventId: dedupeKey };
+            document.getElementById('yt-player-wrapper').classList.remove('hidden');
+            document.getElementById('yt-iframe').src = buildYtEmbedUrl(videoId, sec);
+            showToast(`Phát YouTube từ mốc ${sec}s`);
+            if (shouldBroadcast) broadcastFn({ kind: 'yt_play', videoId, startSec: sec });
+        }
+
+        function stopYouTubeVideo(shouldBroadcast = true) {
+            state.currentYt = { videoId: '', startSec: 0, eventId: '' };
+            document.getElementById('yt-iframe').src = '';
+            document.getElementById('yt-player-wrapper').classList.add('hidden');
+            if (shouldBroadcast) broadcastFn({ kind: 'yt_stop' });
+        }
+
+        // ============================================================
+        // 3. KHỞI TẠO KHÔNG GIAN 3D THREE.JS (ĐẦY ĐỦ ĐÔ THỊ & BLOOM)
+        // ============================================================
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x05070d);
+        scene.fog = new THREE.FogExp2(0x05070d, 0.011);
+
+        const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 300);
+        camera.position.set(0, 18, 42);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.18;
+        container.appendChild(renderer.domElement);
+
+        let controls = null;
+        if (THREE.OrbitControls) {
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.maxPolarAngle = Math.PI / 2 - 0.04;
+            controls.minDistance = 12;
+            controls.maxDistance = 95;
+            controls.target.set(0, 6, 0);
+        }
+
+        let composer = null;
+        try {
+            if (THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass) {
+                composer = new THREE.EffectComposer(renderer);
+                composer.addPass(new THREE.RenderPass(scene, camera));
+                const bloomPass = new THREE.UnrealBloomPass(
+                    new THREE.Vector2(window.innerWidth, window.innerHeight),
+                    0.56,
+                    0.28,
+                    0.38
+                );
+                composer.addPass(bloomPass);
+            }
+        } catch (e) {
+            composer = null;
+        }
+
+        // Ánh sáng nền
+        const ambientLight = new THREE.AmbientLight(0x223355, 0.98);
+        scene.add(ambientLight);
+        const moonLight = new THREE.DirectionalLight(0x99bbff, 0.58);
+        moonLight.position.set(20, 45, 25);
+        moonLight.castShadow = true;
+        scene.add(moonLight);
+
+        // Quảng trường hình khối bậc thang (độ nhám cao giảm chói phản xạ)
+        const plaza = new THREE.Mesh(
+            new THREE.BoxGeometry(36, 1.2, 36),
+            new THREE.MeshStandardMaterial({ color: 0x101726, roughness: 0.92, metalness: 0.06 })
+        );
+        plaza.position.y = -0.6;
+        plaza.receiveShadow = true;
+        scene.add(plaza);
+
+        const subPlaza = new THREE.Mesh(
+            new THREE.BoxGeometry(39, 0.6, 39),
+            new THREE.MeshStandardMaterial({ color: 0x0a101c, roughness: 0.94, metalness: 0.05 })
+        );
+        subPlaza.position.y = -1.25;
+        subPlaza.receiveShadow = true;
+        scene.add(subPlaza);
+
+        // Viền đèn LED ấm quanh 4 cạnh ngoài
+        const ledMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+        const ledNorth = new THREE.Mesh(new THREE.BoxGeometry(36.4, 0.14, 0.22), ledMat);
+        ledNorth.position.set(0, -0.08, -18.08);
+        const ledSouth = ledNorth.clone(); ledSouth.position.z = 18.08;
+        const ledWest = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 36.4), ledMat);
+        ledWest.position.set(-18.08, -0.08, 0);
+        const ledEast = ledWest.clone(); ledEast.position.x = 18.08;
+        scene.add(ledNorth, ledSouth, ledWest, ledEast);
+
+        // ============================================================
+        // 3B. ĐÔ THỊ HÌNH KHỐI: DÃY PHỐ, TÒA NHÀ, CÂY XANH & ĐÈN ĐƯỜNG
+        // ============================================================
+        const cityGroup = new THREE.Group();
+        scene.add(cityGroup);
+
+        function createBuildingWindowTexture() {
+            const c = document.createElement('canvas');
+            c.width = 128; c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 128, 256);
+            const cols = 4, rows = 10, padX = 10, padY = 10;
+            const w = (128 - padX * (cols + 1)) / cols;
+            const h = (256 - padY * (rows + 1)) / rows;
+            for (let r = 0; r < rows; r++) {
+                for (let col = 0; col < cols; col++) {
+                    const lit = Math.random() > 0.72;
+                    ctx.fillStyle = lit ? (Math.random() > 0.4 ? '#786230' : '#334a66') : '#0a0f1d';
+                    ctx.fillRect(padX + col * (w + padX), padY + r * (h + padY), w, h);
+                }
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        const windowTex = createBuildingWindowTexture();
+        const buildingColors = [0x090d16, 0x0c111d, 0x080c14, 0x0e1422];
+        const streetMat = new THREE.MeshStandardMaterial({ color: 0x070b14, roughness: 0.92, metalness: 0.08 });
+
+        const avenueGeoH = new THREE.BoxGeometry(100, 0.3, 10);
+        const avenueGeoV = new THREE.BoxGeometry(10, 0.3, 100);
+        const avN = new THREE.Mesh(avenueGeoH, streetMat); avN.position.set(0, -1.4, -27);
+        const avS = new THREE.Mesh(avenueGeoH, streetMat); avS.position.set(0, -1.4, 27);
+        const avW = new THREE.Mesh(avenueGeoV, streetMat); avW.position.set(-27, -1.4, 0);
+        const avE = new THREE.Mesh(avenueGeoV, streetMat); avE.position.set(27, -1.4, 0);
+        avN.receiveShadow = avS.receiveShadow = avW.receiveShadow = avE.receiveShadow = true;
+        cityGroup.add(avN, avS, avW, avE);
+
+        function addBuilding(x, z, w, h, d) {
+            const baseCol = buildingColors[Math.floor(Math.random() * buildingColors.length)];
+            const mat = new THREE.MeshStandardMaterial({
+                color: baseCol, map: windowTex, emissive: 0x0f172a, emissiveMap: windowTex,
+                emissiveIntensity: 0.22, roughness: 0.72, metalness: 0.2
+            });
+            const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+            b.position.set(x, -1.25 + h / 2, z);
+            b.castShadow = true; b.receiveShadow = true;
+            cityGroup.add(b);
+        }
+
+        for (let i = -36; i <= 36; i += 9) {
+            addBuilding(i + (Math.random() - 0.5) * 1.5, -38 - Math.random() * 6, 5.5 + Math.random() * 2.5, 10 + Math.random() * 18, 5.5 + Math.random() * 2.5);
+            if (Math.random() > 0.25) {
+                addBuilding(i + (Math.random() - 0.5) * 2, -52 - Math.random() * 6, 6 + Math.random() * 3, 14 + Math.random() * 22, 6 + Math.random() * 2);
+            }
+        }
+        for (let i = -24; i <= 16; i += 10) {
+            addBuilding(-38 - Math.random() * 5, i, 5.5 + Math.random() * 2, 9 + Math.random() * 15, 5.5 + Math.random() * 2);
+            addBuilding(38 + Math.random() * 5, i, 5.5 + Math.random() * 2, 9 + Math.random() * 15, 5.5 + Math.random() * 2);
+        }
+
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.92 });
+        const foliageMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.78, metalness: 0.05 });
+        function addTree(x, z, scale = 1) {
+            const g = new THREE.Group();
+            const trunk = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.4, 0.45), trunkMat); trunk.position.y = 0.7;
+            const crown1 = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.5, 1.7), foliageMat); crown1.position.y = 2.0;
+            const crown2 = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.1, 1.15), foliageMat); crown2.position.y = 3.1;
+            g.add(trunk, crown1, crown2); g.scale.setScalar(scale); g.position.set(x, -1.25, z);
+            cityGroup.add(g);
+        }
+        for (let i = -18; i <= 18; i += 6) {
+            addTree(i, -22.5, 0.85 + Math.random() * 0.35);
+            if (Math.abs(i) > 6) addTree(i, 22.5, 0.8 + Math.random() * 0.3);
+            addTree(-22.5, i, 0.85 + Math.random() * 0.35);
+            addTree(22.5, i, 0.85 + Math.random() * 0.35);
+        }
+
+        const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.5 });
+        const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        function addLamp(x, z) {
+            const pole = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.6, 0.18), poleMat); pole.position.set(x, 0.55, z);
+            const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 0.45), bulbMat); bulb.position.set(x, 2.45, z);
+            cityGroup.add(pole, bulb);
+        }
+        for (let i = -16; i <= 16; i += 16) {
+            addLamp(i, -20.2); addLamp(-20.2, i); addLamp(20.2, i);
+        }
+
+        // Mặt nước giảm chói phản xạ
+        const water = new THREE.Mesh(
+            new THREE.PlaneGeometry(260, 260),
+            new THREE.MeshStandardMaterial({ color: 0x060b16, roughness: 0.72, metalness: 0.18 })
+        );
+        water.rotation.x = -Math.PI / 2;
+        water.position.y = -1.55;
+        scene.add(water);
+
+        // Mặt phẳng vô hình cho Raycaster đặt bệ phóng
+        const raycastPlane = new THREE.Mesh(
+            new THREE.PlaneGeometry(36, 36),
+            new THREE.MeshBasicMaterial({ visible: false })
+        );
+        raycastPlane.rotation.x = -Math.PI / 2;
+        raycastPlane.position.y = 0.01;
+        scene.add(raycastPlane);
+
+        // Bầu trời sao
+        const starCount = 1400;
+        const starPos = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount; i++) {
+            const r = 90 + Math.random() * 140;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.acos(Math.random() * 0.85);
+            starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+            starPos[i * 3 + 1] = r * Math.cos(phi) + 8;
+            starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+        }
+        const starGeo = new THREE.BufferGeometry();
+        starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+        scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.55, transparent: true, opacity: 0.8 })));
+
+        function createGlowTexture() {
+            const c = document.createElement('canvas'); c.width = c.height = 64;
+            const ctx = c.getContext('2d');
+            const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 32);
+            g.addColorStop(0, 'rgba(255,255,255,1)');
+            g.addColorStop(0.25, 'rgba(255,255,255,0.85)');
+            g.addColorStop(0.6, 'rgba(255,255,255,0.2)');
+            g.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
+            return new THREE.CanvasTexture(c);
+        }
+        const glowTexture = createGlowTexture();
+
+        const PALETTES = {
+            vibrant: ['#ff2e63', '#ff7a00', '#ffe600', '#00f5a0', '#00d9ff', '#b56bff', '#ff4fd8'],
+            tet: ['#ff1e42', '#ff6b00', '#ffd400', '#fff066', '#ff3b7f'],
+            cyberpunk: ['#00f5ff', '#00a8ff', '#7c5cff', '#d946ef', '#ff2a85'],
+            pastel: ['#ff9bb3', '#ffe066', '#72f7b8', '#7ce7ff', '#c9a6ff', '#ff99e6']
+        };
+
+        function resolveColor(colorInput) {
+            if (colorInput && colorInput !== 'random') return colorInput;
+            const list = PALETTES[state.colorPalette] || PALETTES.vibrant;
+            return list[Math.floor(Math.random() * list.length)];
+        }
+
+        // ============================================================
+        // 4. NHÂN VẬT 3D & BỆ PHÓNG
+        // ============================================================
+        function createNameSprite(name, color) {
+            const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = 'rgba(10, 14, 24, 0.72)';
+            ctx.beginPath(); ctx.roundRect(16, 12, 224, 40, 20); ctx.fill();
+            ctx.strokeStyle = color || '#ffffff'; ctx.lineWidth = 3; ctx.stroke();
+            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 24px Manrope, sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(name || 'Khách', 128, 33);
+            const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+            sprite.scale.set(3.2, 0.8, 1); sprite.position.y = 2.6;
+            return sprite;
+        }
+
+        function syncPlayerAvatars(activePlayers) {
+            Object.keys(playerAvatars).forEach((id) => {
+                if (!activePlayers[id]) { scene.remove(playerAvatars[id].group); delete playerAvatars[id]; }
+            });
+            Object.entries(activePlayers).forEach(([id, p]) => {
+                const targetX = typeof p.x === 'number' ? p.x : 0;
+                const targetZ = typeof p.z === 'number' ? p.z : 10;
+                if (!playerAvatars[id]) {
+                    const group = new THREE.Group();
+                    const col = new THREE.Color(p.color || '#38bdf8');
+                    const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.6), new THREE.MeshStandardMaterial({ color: col, roughness: 0.45, metalness: 0.15 }));
+                    body.position.y = 0.55; group.add(body);
+                    const head = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.75), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 }));
+                    head.position.y = 1.5; group.add(head);
+                    const eyeMat = new THREE.MeshBasicMaterial({ color: col });
+                    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.08), eyeMat); eyeL.position.set(-0.18, 1.52, 0.38);
+                    const eyeR = eyeL.clone(); eyeR.position.x = 0.18;
+                    const label = createNameSprite(p.name, p.color); label.name = 'label';
+                    group.add(eyeL, eyeR, label);
+                    group.position.set(targetX, 0, targetZ); scene.add(group);
+                    playerAvatars[id] = { group, target: new THREE.Vector3(targetX, 0, targetZ), name: p.name };
+                } else {
+                    playerAvatars[id].target.set(targetX, 0, targetZ);
+                    if (playerAvatars[id].name !== p.name) {
+                        const old = playerAvatars[id].group.getObjectByName('label');
+                        if (old) playerAvatars[id].group.remove(old);
+                        const next = createNameSprite(p.name, p.color); next.name = 'label';
+                        playerAvatars[id].group.add(next);
+                        playerAvatars[id].name = p.name;
+                    }
+                }
+            });
+        }
+
+        function createLaunchPadMesh(x, z, fwType, color, padId) {
+            const id = padId || ('pad-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6));
+            const group = new THREE.Group();
+            const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.25, 1.1), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 }));
+            base.position.y = 0.125; group.add(base);
+            const col = new THREE.Color(resolveColor(color));
+            const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.85, 12), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.3 }));
+            tube.position.y = 0.6; group.add(tube);
+            group.position.set(x, 0, z); scene.add(group);
+            state.pads.push({ id, x, z, type: fwType, color, mesh: group });
+            document.getElementById('pad-count').textContent = String(state.pads.length);
+            return id;
+        }
+
+        function clearAllPadsLocal() {
+            state.pads.forEach((p) => { if (p.mesh) scene.remove(p.mesh); });
+            state.pads = [];
+            document.getElementById('pad-count').textContent = '0';
+        }
+
+        // ============================================================
+        // 5. HIỆU ỨNG PHÁO HOA VẬT LÝ & CHỐNG GIẬT LAG
+        // ============================================================
+        const fireworks = [];
+        const flashSprites = [];
+        const dynamicLights = [];
+
+        function playLaunchSound() {
+            if (!state.soundEnabled || !ensureAudio()) return;
+            const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(180, now); osc.frequency.exponentialRampToValueAtTime(620, now + 0.32);
+            g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(0.035, now + 0.05); g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+            osc.connect(g); g.connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.4);
+        }
+
+        function playBurstSound(isWillow = false) {
+            if (!state.soundEnabled || !ensureAudio()) return;
+            const now = audioCtx.currentTime, dur = isWillow ? 0.9 : 0.65;
+            const bufferSize = Math.floor(audioCtx.sampleRate * dur);
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * (isWillow ? 0.25 : 0.14)));
+            const noise = audioCtx.createBufferSource(); noise.buffer = buffer;
+            const filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(isWillow ? 750 : 1250, now); filter.frequency.exponentialRampToValueAtTime(180, now + dur);
+            const g = audioCtx.createGain(); g.gain.setValueAtTime(0.26, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+            noise.connect(filter); filter.connect(g); g.connect(audioCtx.destination); noise.start(now);
+        }
+
+        function disposeFireworkObj(fw) {
+            if (fw.mesh) { scene.remove(fw.mesh); fw.mesh.geometry?.dispose(); fw.mesh.material?.dispose(); }
+            if (fw.trails) { scene.remove(fw.trails); fw.trails.geometry?.dispose(); fw.trails.material?.dispose(); }
+            if (fw.heads) { scene.remove(fw.heads); fw.heads.geometry?.dispose(); fw.heads.material?.dispose(); }
+        }
+
+        function spawnFirework(x, z, type = 'chrysanthemum', color = 'random') {
+            if (fireworks.length >= MAX_ACTIVE_BURSTS) {
+                disposeFireworkObj(fireworks.shift());
+            }
+            const finalColor = resolveColor(color);
+            if (type === 'fountain') { createFountain(new THREE.Vector3(x, 0.5, z), new THREE.Color(finalColor)); return; }
+            playLaunchSound();
+            const rocketMesh = new THREE.Points(
+                new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0)]),
+                new THREE.PointsMaterial({ map: glowTexture, color: 0xfff5cc, size: 1.15, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
+            );
+            rocketMesh.position.set(x, 0.6, z); scene.add(rocketMesh);
+            fireworks.push({
+                mode: 'rocket', type, color: finalColor, mesh: rocketMesh,
+                pos: new THREE.Vector3(x, 0.6, z),
+                vel: new THREE.Vector3((Math.random() - 0.5) * 2.2, 22 + Math.random() * 5, (Math.random() - 0.5) * 2.2),
+                targetY: 14 + Math.random() * 10
+            });
+        }
+
+        function createFountain(origin, colorObj) {
+            const count = 160, particles = [], headPos = new Float32Array(count * 3), headCol = new Float32Array(count * 3);
+            for (let i = 0; i < count; i++) particles.push({ pos: origin.clone(), vel: new THREE.Vector3((Math.random() - 0.5) * 4.5, 8 + Math.random() * 10, (Math.random() - 0.5) * 4.5) });
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(headPos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(headCol, 3));
+            const heads = new THREE.Points(geo, new THREE.PointsMaterial({ map: glowTexture, size: 0.78, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+            scene.add(heads);
+            fireworks.push({ mode: 'fountain', color: colorObj.clone(), particles, heads, age: 0, duration: 2.6 });
+        }
+
+        function addSpherePoint(index, total, speed) {
+            const y = 1 - (index / Math.max(1, total - 1)) * 2;
+            const radius = Math.sqrt(Math.max(0, 1 - y * y));
+            const theta = 2.399963229728653 * index;
+            return new THREE.Vector3(Math.cos(theta) * radius, y, Math.sin(theta) * radius).multiplyScalar(speed);
+        }
+
+        function createBurst(origin, type, colorHex) {
+            const colorObj = new THREE.Color(colorHex);
+            playBurstSound(type === 'willow');
+
+            if (dynamicLights.length >= MAX_DYNAMIC_LIGHTS) scene.remove(dynamicLights.shift().light);
+            const light = new THREE.PointLight(colorObj, 4.2, 70, 1.8);
+            light.position.copy(origin); scene.add(light);
+            dynamicLights.push({ light, life: 1.0 });
+
+            const flash = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: glowTexture, color: colorObj.clone().lerp(new THREE.Color(0xffffff), 0.6),
+                transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false
+            }));
+            flash.position.copy(origin); flash.scale.set(4.8, 4.8, 1); scene.add(flash);
+            flashSprites.push({ sprite: flash, life: 1.0, baseScale: 4.8 });
+
+            const count = type === 'palm' ? 110 : (type === 'willow' ? 280 : (type === 'saturn' ? 240 : 260));
+            const particles = [], trailPositions = new Float32Array(count * 6), trailColors = new Float32Array(count * 6);
+            const headPositions = new Float32Array(count * 3), headColors = new Float32Array(count * 3);
+            const coreColorObj = new THREE.Color(resolveColor('random'));
+            if (coreColorObj.getHex() === colorObj.getHex()) coreColorObj.setHex(0xffffff);
+
+            if (type === 'saturn') {
+                const ringCount = Math.floor(count * 0.58), coreCount = count - ringCount;
+                for (let i = 0; i < ringCount; i++) {
+                    const ang = (i / ringCount) * Math.PI * 2;
+                    const v = new THREE.Vector3(Math.cos(ang) * 14, (Math.random() - 0.5) * 0.6, Math.sin(ang) * 14).applyAxisAngle(new THREE.Vector3(1, 0, 0), 0.45);
+                    particles.push({ pos: origin.clone(), prev: origin.clone(), vel: v, flickerPhase: Math.random() * Math.PI * 2, isCore: false });
+                }
+                for (let i = 0; i < coreCount; i++) particles.push({ pos: origin.clone(), prev: origin.clone(), vel: addSpherePoint(i, coreCount, 6.2 + (Math.random() - 0.5) * 0.6), flickerPhase: Math.random() * Math.PI * 2, isCore: true });
+            } else if (type === 'chrysanthemum') {
+                const coreCount = Math.floor(count * 0.34), outerCount = count - coreCount;
+                for (let i = 0; i < coreCount; i++) particles.push({ pos: origin.clone(), prev: origin.clone(), vel: addSpherePoint(i, coreCount, 6.8 + (Math.random() - 0.5) * 0.5), flickerPhase: Math.random() * Math.PI * 2, isCore: true });
+                for (let i = 0; i < outerCount; i++) particles.push({ pos: origin.clone(), prev: origin.clone(), vel: addSpherePoint(i, outerCount, 12.8 + (Math.random() - 0.5) * 0.7), flickerPhase: Math.random() * Math.PI * 2, isCore: false });
+            } else {
+                const baseSpeed = type === 'willow' ? 10.5 : (type === 'palm' ? 15.5 : 12.5);
+                for (let i = 0; i < count; i++) particles.push({ pos: origin.clone(), prev: origin.clone(), vel: addSpherePoint(i, count, baseSpeed + (Math.random() - 0.5) * (type === 'palm' ? 2.2 : 1.4)), flickerPhase: Math.random() * Math.PI * 2, isCore: false });
+            }
+
+            const trailGeo = new THREE.BufferGeometry();
+            trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3)); trailGeo.setAttribute('color', new THREE.BufferAttribute(trailColors, 3));
+            const trails = new THREE.LineSegments(trailGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+            scene.add(trails);
+
+            const headGeo = new THREE.BufferGeometry();
+            headGeo.setAttribute('position', new THREE.BufferAttribute(headPositions, 3)); headGeo.setAttribute('color', new THREE.BufferAttribute(headColors, 3));
+            const heads = new THREE.Points(headGeo, new THREE.PointsMaterial({ map: glowTexture, size: type === 'palm' ? 1.0 : (type === 'strobe' ? 0.9 : 0.78), vertexColors: true, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false }));
+            scene.add(heads);
+
+            fireworks.push({
+                mode: 'burst', type, color: colorObj.clone(), coreColor: coreColorObj, hotWhite: new THREE.Color(0xffffff),
+                emberColor: type === 'willow' ? new THREE.Color(0xffd000) : new THREE.Color(0xff7b00),
+                particles, trails, heads, age: 0,
+                duration: type === 'willow' ? 3.2 : (type === 'palm' ? 2.5 : 2.25),
+                drag: type === 'willow' ? 0.965 : (type === 'palm' ? 0.971 : 0.976),
+                gravity: type === 'willow' ? 6.2 : (type === 'palm' ? 4.6 : 3.8),
+                trailStretch: type === 'willow' ? 8.0 : (type === 'palm' ? 5.6 : 4.6),
+                crackleTriggered: false
+            });
+
+            if (type === 'double') setTimeout(() => createBurst(origin, 'chrysanthemum', resolveColor('random')), 280);
+        }
+
+        // ============================================================
+        // 6. TỰ ĐỘNG BẮN, KỊCH BẢN THỜI LƯỢNG & HẸN GIỜ
+        // ============================================================
+        let autoTimer = null;
+        let showIntervalTimer = null;
+        let showEndTimer = null;
+        const FW_TYPES = ['chrysanthemum', 'willow', 'saturn', 'palm', 'strobe', 'double', 'fountain'];
+
+        const INTENSITY_CONFIG = {
+            light:  { intervalMs: 1450, perWave: 1, label: 'Vừa' },
+            medium: { intervalMs: 850,  perWave: 2, label: 'Mạnh' },
+            heavy:  { intervalMs: 520,  perWave: 3, label: 'Cao trào dày' }
+        };
+
+        function updateAutoFireLoop() {
+            if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+            if (!state.autoFire) return;
+            autoTimer = setInterval(() => {
+                const t = FW_TYPES[Math.floor(Math.random() * FW_TYPES.length)], c = resolveColor('random');
+                const x = (Math.random() - 0.5) * 26, z = (Math.random() - 0.5) * 20;
+                spawnFirework(x, z, t, c);
+                broadcastFn({ kind: 'launch', x, z, fwType: t, color: c });
+            }, Math.max(500, state.autoInterval * 1000));
+        }
+
+        function stopFireworkShow() {
+            if (showIntervalTimer) { clearInterval(showIntervalTimer); showIntervalTimer = null; }
+            if (showEndTimer) { clearTimeout(showEndTimer); showEndTimer = null; }
+        }
+
+        function triggerGrandFinale(playAssignedYt = false, durationSec = 30, intensity = 'medium', ytStartOverride = null) {
+            stopFireworkShow();
+            if (playAssignedYt) {
+                const ytId = extractYouTubeId(document.getElementById('yt-url-input').value) || state.currentYt.videoId;
+                const startSec = ytStartOverride !== null
+                    ? parseStartSeconds(ytStartOverride)
+                    : parseStartSeconds(document.getElementById('timer-yt-start-input').value);
+                if (ytId) playYouTubeVideo(ytId, startSec, true);
+            }
+
+            const cfg = INTENSITY_CONFIG[intensity] || INTENSITY_CONFIG.medium;
+            const durMs = Math.max(5, Math.min(600, parseInt(durationSec, 10) || 30)) * 1000;
+            showToast(`Khai hỏa ${Math.round(durMs / 1000)}s — cường độ ${cfg.label}`);
+
+            const fireWave = () => {
+                for (let k = 0; k < cfg.perWave; k++) {
+                    const x = (Math.random() - 0.5) * 26;
+                    const z = (Math.random() - 0.5) * 14;
+                    const t = FW_TYPES[Math.floor(Math.random() * (FW_TYPES.length - 1))];
+                    const c = resolveColor('random');
+                    spawnFirework(x, z, t, c);
+                }
+            };
+
+            // Bắn ngay đợt mở màn
+            fireWave();
+            showIntervalTimer = setInterval(fireWave, cfg.intervalMs);
+            showEndTimer = setTimeout(() => {
+                stopFireworkShow();
+                showToast('Kết thúc màn pháo hoa!');
+            }, durMs);
+        }
+
+        let countdownInterval = null;
+        function startLocalCountdown(seconds, shouldBroadcast = true, ytOnCountdown = true, labelText = 'Sắp khai hỏa', opts = {}) {
+            if (countdownInterval) clearInterval(countdownInterval);
+            let remain = Math.max(1, Math.floor(seconds));
+            const ytStartSec = typeof opts.ytStartSec === 'number' ? opts.ytStartSec : parseStartSeconds(document.getElementById('timer-yt-start-input').value);
+            const ytLeadSec = typeof opts.ytLeadSec === 'number' ? opts.ytLeadSec : (parseInt(document.getElementById('yt-lead-input').value, 10) || 0);
+            const showDurationSec = typeof opts.showDurationSec === 'number' ? opts.showDurationSec : (parseInt(document.getElementById('show-duration-input').value, 10) || 30);
+            const showIntensity = opts.showIntensity || state.showIntensity || 'medium';
+            let ytPreTriggered = false;
+
+            const overlay = document.getElementById('countdown-overlay'), numEl = document.getElementById('countdown-number');
+            document.getElementById('countdown-label').textContent = labelText;
+            overlay.classList.remove('hidden');
+
+            const tryPreloadYt = (r) => {
+                if (!ytOnCountdown || ytPreTriggered || ytLeadSec <= 0) return;
+                if (r <= ytLeadSec && r > 0) {
+                    const ytId = extractYouTubeId(document.getElementById('yt-url-input').value) || state.currentYt.videoId;
+                    if (ytId) {
+                        ytPreTriggered = true;
+                        playYouTubeVideo(ytId, ytStartSec, false);
+                    }
+                }
+            };
+
+            const tick = () => {
+                numEl.textContent = String(remain);
+                numEl.classList.remove('countdown-pop'); void numEl.offsetWidth; numEl.classList.add('countdown-pop');
+                tryPreloadYt(remain);
+                if (remain <= 0) {
+                    clearInterval(countdownInterval); countdownInterval = null;
+                    overlay.classList.add('hidden');
+                    triggerGrandFinale(Boolean(ytOnCountdown) && !ytPreTriggered, showDurationSec, showIntensity, ytStartSec);
+                }
+                remain--;
+            };
+            tick();
+            countdownInterval = setInterval(tick, 1000);
+            if (shouldBroadcast) {
+                broadcastFn({ kind: 'countdown', seconds, ytOnCountdown, ytStartSec, ytLeadSec, showDurationSec, showIntensity });
+            }
+        }
+
+        // ============================================================
+        // 7. VÒNG LẶP RENDER (CHẠY NGAY KHÔNG CHỜ FIREBASE)
+        // ============================================================
+        const clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.05);
+            if (controls) controls.update();
+            Object.values(playerAvatars).forEach((av) => av.group.position.lerp(av.target, Math.min(1, dt * 4)));
+
+            for (let i = flashSprites.length - 1; i >= 0; i--) {
+                const fs = flashSprites[i]; fs.life -= dt * 3.2;
+                if (fs.life <= 0) { scene.remove(fs.sprite); fs.sprite.material?.dispose(); flashSprites.splice(i, 1); }
+                else { const s = fs.baseScale * (1.0 + (1.0 - fs.life) * 0.6); fs.sprite.scale.set(s, s, 1); fs.sprite.material.opacity = fs.life; }
+            }
+            for (let i = dynamicLights.length - 1; i >= 0; i--) {
+                const dl = dynamicLights[i]; dl.life -= dt * 1.35;
+                if (dl.life <= 0) { scene.remove(dl.light); dynamicLights.splice(i, 1); }
+                else dl.light.intensity = dl.life * 4.2;
+            }
+            for (let i = fireworks.length - 1; i >= 0; i--) {
+                const fw = fireworks[i];
+                if (fw.mode === 'rocket') {
+                    fw.vel.y -= 6.5 * dt; fw.pos.addScaledVector(fw.vel, dt); fw.mesh.position.copy(fw.pos);
+                    if (fw.pos.y >= fw.targetY || fw.vel.y <= 0.5) { disposeFireworkObj(fw); fireworks.splice(i, 1); createBurst(fw.pos.clone(), fw.type, fw.color); }
+                } else if (fw.mode === 'fountain') {
+                    fw.age += dt;
+                    const posAttr = fw.heads.geometry.attributes.position, colAttr = fw.heads.geometry.attributes.color;
+                    for (let j = 0; j < fw.particles.length; j++) {
+                        const p = fw.particles[j]; p.vel.y -= 9.8 * dt; p.pos.addScaledVector(p.vel, dt);
+                        if (p.pos.y < 0.2) { p.pos.set(p.pos.x, 0.5, p.pos.z); p.vel.set((Math.random() - 0.5) * 4.5, 8 + Math.random() * 10, (Math.random() - 0.5) * 4.5); }
+                        posAttr.array[j * 3] = p.pos.x; posAttr.array[j * 3 + 1] = p.pos.y; posAttr.array[j * 3 + 2] = p.pos.z;
+                        const fade = Math.max(0, 1 - fw.age / fw.duration);
+                        colAttr.array[j * 3] = fw.color.r * fade; colAttr.array[j * 3 + 1] = fw.color.g * fade; colAttr.array[j * 3 + 2] = fw.color.b * fade;
+                    }
+                    posAttr.needsUpdate = colAttr.needsUpdate = true;
+                    if (fw.age >= fw.duration) { disposeFireworkObj(fw); fireworks.splice(i, 1); }
+                } else if (fw.mode === 'burst') {
+                    fw.age += dt; const t = fw.age / fw.duration;
+                    if (t >= 1) { disposeFireworkObj(fw); fireworks.splice(i, 1); continue; }
+                    const trailAttr = fw.trails.geometry.attributes.position, trailColAttr = fw.trails.geometry.attributes.color;
+                    const headAttr = fw.heads.geometry.attributes.position, headColAttr = fw.heads.geometry.attributes.color;
+                    for (let j = 0; j < fw.particles.length; j++) {
+                        const p = fw.particles[j]; p.prev.copy(p.pos); p.vel.multiplyScalar(fw.drag); p.vel.y -= fw.gravity * dt; p.pos.addScaledVector(p.vel, dt);
+                        const baseCol = p.isCore && fw.coreColor ? fw.coreColor : fw.color, pColor = new THREE.Color();
+                        if (t < 0.16) pColor.copy(fw.hotWhite).lerp(baseCol, t / 0.16);
+                        else if (t < 0.72) pColor.copy(baseCol);
+                        else pColor.copy(baseCol).lerp(fw.emberColor, (t - 0.72) / 0.28);
+                        const ti = j * 6;
+                        trailAttr.array[ti] = p.pos.x; trailAttr.array[ti + 1] = p.pos.y; trailAttr.array[ti + 2] = p.pos.z;
+                        trailAttr.array[ti + 3] = p.pos.x - p.vel.x * dt * fw.trailStretch;
+                        trailAttr.array[ti + 4] = p.pos.y - p.vel.y * dt * fw.trailStretch;
+                        trailAttr.array[ti + 5] = p.pos.z - p.vel.z * dt * fw.trailStretch;
+                        const twinkle = fw.type === 'strobe' ? (0.3 + 0.7 * Math.abs(Math.sin(fw.age * 28 + p.flickerPhase))) : 1.0;
+                        trailColAttr.array[ti] = pColor.r * twinkle * 1.15; trailColAttr.array[ti + 1] = pColor.g * twinkle * 1.15; trailColAttr.array[ti + 2] = pColor.b * twinkle * 1.15;
+                        trailColAttr.array[ti + 3] = pColor.r * 0.12; trailColAttr.array[ti + 4] = pColor.g * 0.12; trailColAttr.array[ti + 5] = pColor.b * 0.12;
+                        headAttr.array[j * 3] = p.pos.x; headAttr.array[j * 3 + 1] = p.pos.y; headAttr.array[j * 3 + 2] = p.pos.z;
+                        headColAttr.array[j * 3] = Math.min(1, pColor.r * twinkle * 1.25); headColAttr.array[j * 3 + 1] = Math.min(1, pColor.g * twinkle * 1.25); headColAttr.array[j * 3 + 2] = Math.min(1, pColor.b * twinkle * 1.25);
+                    }
+                    if (fw.type === 'strobe' && !fw.crackleTriggered && t > 0.58) {
+                        fw.crackleTriggered = true;
+                        for (let k = 0; k < fw.particles.length; k += 12) {
+                            const spark = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+                            spark.position.copy(fw.particles[k].pos); spark.scale.set(1.8, 1.8, 1); scene.add(spark);
+                            flashSprites.push({ sprite: spark, life: 0.45, baseScale: 1.8 });
+                        }
+                    }
+                    trailAttr.needsUpdate = trailColAttr.needsUpdate = headAttr.needsUpdate = headColAttr.needsUpdate = true;
+                    fw.trails.material.opacity = fw.heads.material.opacity = Math.max(0, 1 - t * t);
+                }
+            }
+            if (composer) composer.render(); else renderer.render(scene, camera);
+        }
+        animate();
+
+        // ============================================================
+        // 8. SỰ KIỆN TƯƠNG TÁC GIAO DIỆN & RAYCASTER
+        // ============================================================
+        const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
+        let pointerDownPos = { x: 0, y: 0 };
+        renderer.domElement.addEventListener('pointerdown', (e) => { pointerDownPos = { x: e.clientX, y: e.clientY }; });
+        renderer.domElement.addEventListener('pointerup', (e) => {
+            if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
+            const now = Date.now();
+            if (now - state.lastLaunchAt < LAUNCH_COOLDOWN_MS) return;
+            state.lastLaunchAt = now;
+
+            pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+            pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(pointer, camera);
+            const hits = raycaster.intersectObject(raycastPlane);
+            if (!hits.length) return;
+            const pt = hits[0].point, color = resolveColor(state.selectedColor);
+            const padId = createLaunchPadMesh(pt.x, pt.z, state.selectedType, color);
+            state.playerPos = { x: pt.x, z: pt.z + 2 };
+            updatePresenceFn();
+            broadcastFn({ kind: 'place_pad', x: pt.x, z: pt.z, fwType: state.selectedType, color, padId });
+            if (state.autoLaunchOnPlace) { spawnFirework(pt.x, pt.z, state.selectedType, color); broadcastFn({ kind: 'launch', x: pt.x, z: pt.z, fwType: state.selectedType, color }); }
+        });
+
+        const nameInput = document.getElementById('player-name-input');
+        const nameModal = document.getElementById('name-modal');
+        const modalNameInput = document.getElementById('modal-name-input');
+        document.getElementById('my-color-dot').style.background = state.playerColor;
+
+        function setPlayerName(raw) {
+            const cleaned = String(raw || '').trim().slice(0, 16);
+            state.playerName = cleaned;
+            localStorage.setItem('fw_player_name', cleaned);
+            nameInput.value = cleaned; modalNameInput.value = cleaned;
+            updatePresenceFn(); renderPlayersUI();
+        }
+        function openNameModal() {
+            modalNameInput.value = state.playerName || '';
+            setModalVisible(nameModal, true);
+            setTimeout(() => modalNameInput.focus(), 60);
+        }
+        if (!state.playerName) openNameModal(); else nameInput.value = state.playerName;
+
+        document.getElementById('btn-modal-name-save').addEventListener('click', () => { setPlayerName(modalNameInput.value || 'Khách'); setModalVisible(nameModal, false); showToast(`Xin chào, ${effectiveName()}!`); });
+        modalNameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('btn-modal-name-save').click(); });
+        document.getElementById('btn-open-name-modal').addEventListener('click', openNameModal);
+        nameInput.addEventListener('change', () => setPlayerName(nameInput.value));
+        nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); setPlayerName(nameInput.value); nameInput.blur(); } });
+
+        document.getElementById('btn-sound').addEventListener('click', (e) => { state.soundEnabled = !state.soundEnabled; e.target.textContent = state.soundEnabled ? 'Âm thanh: Bật' : 'Âm thanh: Tắt'; if (state.soundEnabled) ensureAudio(true); });
+        document.getElementById('btn-music').addEventListener('click', () => setMusicState(!state.musicEnabled, true));
+        document.getElementById('btn-invite').addEventListener('click', async () => {
+            await navigator.clipboard?.writeText(`${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(roomId)}`).catch(() => {});
+            showToast('Đã sao chép liên kết phòng!');
+        });
+        document.getElementById('btn-players-toggle').addEventListener('click', () => document.getElementById('players-panel').classList.toggle('hidden'));
+        document.getElementById('btn-toggle-toolbar').addEventListener('click', (e) => {
+            const panel = document.getElementById('toolbar-panel'); panel.classList.toggle('hidden');
+            e.target.textContent = panel.classList.contains('hidden') ? 'Mở bảng điều khiển' : 'Thu gọn bảng điều khiển';
+        });
+        document.querySelectorAll('.tab-btn').forEach((btn) => btn.addEventListener('click', () => {
+            document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active')); btn.classList.add('active');
+            document.querySelectorAll('.tab-content').forEach((c) => c.classList.add('hidden'));
+            document.getElementById('tab-' + btn.dataset.tab).classList.remove('hidden');
+        }));
+        document.querySelectorAll('.fw-type-btn').forEach((btn) => btn.addEventListener('click', () => {
+            document.querySelectorAll('.fw-type-btn').forEach((b) => b.classList.remove('active')); btn.classList.add('active');
+            state.selectedType = btn.dataset.type;
+        }));
+        document.querySelectorAll('.color-btn').forEach((btn) => btn.addEventListener('click', () => {
+            document.querySelectorAll('.color-btn').forEach((b) => { b.classList.remove('ring-2', 'ring-white', 'ring-offset-2', 'ring-offset-[#0b1020]'); b.classList.add('opacity-75'); });
+            btn.classList.add('ring-2', 'ring-white', 'ring-offset-2', 'ring-offset-[#0b1020]'); btn.classList.remove('opacity-75');
+            state.selectedColor = btn.dataset.color;
+        }));
+        document.getElementById('chk-auto-launch-on-place').addEventListener('change', (e) => { state.autoLaunchOnPlace = e.target.checked; });
+        document.getElementById('btn-launch-all').addEventListener('click', () => state.pads.forEach((p, idx) => setTimeout(() => { spawnFirework(p.x, p.z, p.type, p.color); broadcastFn({ kind: 'launch', x: p.x, z: p.z, fwType: p.type, color: p.color }); }, idx * 220)));
+        document.getElementById('btn-clear-pads').addEventListener('click', () => { clearAllPadsLocal(); broadcastFn({ kind: 'clear_pads' }); });
+        document.getElementById('auto-interval-slider').addEventListener('input', (e) => { state.autoInterval = parseFloat(e.target.value); document.getElementById('auto-interval-label').textContent = state.autoInterval.toFixed(1) + ' giây'; if (state.autoFire) updateAutoFireLoop(); });
+        document.getElementById('btn-auto-toggle').addEventListener('click', (e) => { state.autoFire = !state.autoFire; e.target.textContent = state.autoFire ? 'Tắt tự động' : 'Bật tự động'; e.target.classList.toggle('active', state.autoFire); updateAutoFireLoop(); });
+        document.getElementById('btn-finale').addEventListener('click', () => triggerGrandFinale(false, state.showDurationSec, state.showIntensity));
+        document.querySelectorAll('.palette-btn').forEach((btn) => btn.addEventListener('click', () => { document.querySelectorAll('.palette-btn').forEach((b) => b.classList.remove('active')); btn.classList.add('active'); state.colorPalette = btn.dataset.palette; }));
+        document.querySelectorAll('.timer-preset').forEach((btn) => btn.addEventListener('click', () => { document.querySelectorAll('.timer-preset').forEach((b) => b.classList.remove('active')); btn.classList.add('active'); document.getElementById('custom-timer-input').value = btn.dataset.sec; }));
+
+        // Đồng bộ 2 chiều ô mốc thời gian YouTube giữa tab Hẹn giờ và tab Nhạc YT
+        const ytStartInput = document.getElementById('yt-start-input');
+        const timerYtStartInput = document.getElementById('timer-yt-start-input');
+        ytStartInput.addEventListener('input', () => { timerYtStartInput.value = ytStartInput.value; });
+        timerYtStartInput.addEventListener('input', () => { ytStartInput.value = timerYtStartInput.value; });
+
+        document.getElementById('yt-lead-input').addEventListener('change', (e) => {
+            state.ytLeadSec = Math.max(0, Math.min(15, parseInt(e.target.value, 10) || 0));
+            e.target.value = state.ytLeadSec;
+        });
+
+        // Chọn thời lượng & cường độ bắn
+        const showDurInput = document.getElementById('show-duration-input');
+        document.querySelectorAll('.show-dur-btn').forEach((btn) => btn.addEventListener('click', () => {
+            document.querySelectorAll('.show-dur-btn').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            state.showDurationSec = parseInt(btn.dataset.dur, 10) || 30;
+            showDurInput.value = state.showDurationSec;
+        }));
+        showDurInput.addEventListener('change', () => {
+            state.showDurationSec = Math.max(5, Math.min(600, parseInt(showDurInput.value, 10) || 30));
+            showDurInput.value = state.showDurationSec;
+            document.querySelectorAll('.show-dur-btn').forEach((b) => b.classList.toggle('active', parseInt(b.dataset.dur, 10) === state.showDurationSec));
+        });
+        document.querySelectorAll('.intensity-btn').forEach((btn) => btn.addEventListener('click', () => {
+            document.querySelectorAll('.intensity-btn').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            state.showIntensity = btn.dataset.intensity;
+        }));
+
+        document.getElementById('chk-yt-on-countdown').addEventListener('change', (e) => { state.ytOnCountdown = e.target.checked; });
+        document.getElementById('btn-start-timer').addEventListener('click', () => {
+            startLocalCountdown(
+                parseInt(document.getElementById('custom-timer-input').value, 10) || 10,
+                true,
+                state.ytOnCountdown,
+                'Sắp khai hỏa',
+                {
+                    ytStartSec: parseStartSeconds(timerYtStartInput.value),
+                    ytLeadSec: state.ytLeadSec,
+                    showDurationSec: state.showDurationSec,
+                    showIntensity: state.showIntensity
+                }
+            );
+        });
+        document.getElementById('btn-set-midnight').addEventListener('click', () => { document.getElementById('schedule-time-input').value = '00:00:00'; showToast('Đã chọn mốc 00:00:00'); });
+        document.getElementById('btn-apply-schedule').addEventListener('click', () => {
+            const targetTs = computeNextTargetTimestamp(document.getElementById('schedule-time-input').value || '00:00:00');
+            const ytStartSec = parseStartSeconds(timerYtStartInput.value);
+            state.scheduledTargetTs = targetTs; state.scheduledCountdownStarted = false; updateScheduleUI();
+            broadcastFn({
+                kind: 'schedule_set',
+                targetTs,
+                ytOnCountdown: state.ytOnCountdown,
+                ytStartSec,
+                ytLeadSec: state.ytLeadSec,
+                showDurationSec: state.showDurationSec,
+                showIntensity: state.showIntensity
+            });
+            showToast(`Đã đặt lịch bắn lúc ${formatHMS(new Date(targetTs))}`);
+        });
+        document.getElementById('btn-cancel-schedule').addEventListener('click', () => {
+            state.scheduledTargetTs = null; state.scheduledCountdownStarted = false; updateScheduleUI();
+            stopFireworkShow();
+            broadcastFn({ kind: 'schedule_cancel' }); showToast('Đã hủy lịch bắn');
+        });
+        document.getElementById('btn-yt-play').addEventListener('click', () => playYouTubeVideo(extractYouTubeId(document.getElementById('yt-url-input').value), parseStartSeconds(ytStartInput.value), true));
+        document.getElementById('btn-yt-unmute-reload').addEventListener('click', () => { if (state.currentYt.videoId) document.getElementById('yt-iframe').src = buildYtEmbedUrl(state.currentYt.videoId, state.currentYt.startSec); });
+        document.getElementById('btn-yt-stop').addEventListener('click', () => stopYouTubeVideo(true));
+        document.getElementById('btn-yt-hide').addEventListener('click', () => document.getElementById('yt-player-wrapper').classList.add('hidden'));
+        document.getElementById('btn-retry-join').addEventListener('click', () => location.reload());
+
+        // ============================================================
+        // 9. KẾT NỐI FIREBASE (DYNAMIC IMPORT — KHÔNG CHẶN RENDER 3D)
+        // ============================================================
+        (async () => {
+            try {
+                const FIREBASE_CONFIG = {
+                    apiKey: "AIzaSyDN_2ARUGKJL088N5XQ-8dqW4KPHfL9Zc8",
+                    authDomain: "phaohoa-16864.firebaseapp.com",
+                    projectId: "phaohoa-16864",
+                    storageBucket: "phaohoa-16864.firebasestorage.app",
+                    messagingSenderId: "766948257067",
+                    appId: "1:766948257067:web:3083e86168d8da8fdfa96e",
+                    measurementId: "G-PHQ41VVKRG"
+                };
+                const [{ initializeApp }, { getAuth, signInAnonymously }, fs] = await Promise.all([
+                    import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),
+                    import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"),
+                    import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")
+                ]);
+                const app = initializeApp(FIREBASE_CONFIG);
+                auth = getAuth(app);
+                db = fs.getFirestore(app);
+                const cred = await signInAnonymously(auth);
+                state.userId = cred.user.uid;
+                state.isOnline = true;
+                document.getElementById('connection-mode').textContent = 'Trực tuyến';
+
+                updatePresenceFn = async () => {
+                    if (!db || !state.isOnline || state.roomFull) return;
+                    try {
+                        await fs.setDoc(fs.doc(db, 'rooms', roomId, 'players', state.userId), {
+                            name: effectiveName(), color: state.playerColor, x: state.playerPos.x, z: state.playerPos.z, lastSeen: Date.now()
+                        }, { merge: true });
+                    } catch (e) {}
+                };
+                broadcastFn = async (payload) => {
+                    if (!db || !state.isOnline || state.roomFull) return;
+                    try {
+                        const ref = await fs.addDoc(fs.collection(db, 'rooms', roomId, 'events'), {
+                            ...payload, senderId: state.userId, timestamp: Date.now()
+                        });
+                        processedEventIds.add(ref.id);
+                    } catch (e) {}
+                };
+
+                fs.onSnapshot(fs.collection(db, 'rooms', roomId, 'players'), (snap) => {
+                    const now = Date.now(), active = {};
+                    snap.forEach((d) => { if (d.data() && (now - (d.data().lastSeen || 0) < 25000)) active[d.id] = d.data(); });
+                    state.players = active;
+                    const count = Object.keys(active).length;
+                    setModalVisible(document.getElementById('room-full-modal'), !active[state.userId] && count >= MAX_PLAYERS);
+                    state.roomFull = !active[state.userId] && count >= MAX_PLAYERS;
+                    syncPlayerAvatars(active);
+                    renderPlayersUI();
+                });
+
+                fs.onSnapshot(fs.query(fs.collection(db, 'rooms', roomId, 'events'), fs.orderBy('timestamp', 'desc'), fs.limit(20)), (snap) => {
+                    snap.docChanges().forEach((ch) => {
+                        if (ch.type !== 'added' || processedEventIds.has(ch.doc.id)) return;
+                        processedEventIds.add(ch.doc.id);
+                        const ev = ch.doc.data();
+                        if (!ev || ev.senderId === state.userId || (ev.timestamp || 0) < sessionStartTime - 2000) return;
+                        if (ev.kind === 'launch') spawnFirework(ev.x, ev.z, ev.fwType, ev.color);
+                        else if (ev.kind === 'place_pad') createLaunchPadMesh(ev.x, ev.z, ev.fwType, ev.color, ev.padId);
+                        else if (ev.kind === 'clear_pads') clearAllPadsLocal();
+                        else if (ev.kind === 'countdown') {
+                            startLocalCountdown(ev.seconds, false, ev.ytOnCountdown, 'Sắp khai hỏa', {
+                                ytStartSec: ev.ytStartSec,
+                                ytLeadSec: ev.ytLeadSec,
+                                showDurationSec: ev.showDurationSec,
+                                showIntensity: ev.showIntensity
+                            });
+                        }
+                        else if (ev.kind === 'schedule_set') {
+                            state.scheduledTargetTs = ev.targetTs;
+                            state.scheduledCountdownStarted = false;
+                            state.ytOnCountdown = ev.ytOnCountdown !== false;
+                            if (typeof ev.ytLeadSec === 'number') { state.ytLeadSec = ev.ytLeadSec; document.getElementById('yt-lead-input').value = ev.ytLeadSec; }
+                            if (typeof ev.showDurationSec === 'number') { state.showDurationSec = ev.showDurationSec; document.getElementById('show-duration-input').value = ev.showDurationSec; }
+                            if (ev.showIntensity) {
+                                state.showIntensity = ev.showIntensity;
+                                document.querySelectorAll('.intensity-btn').forEach((b) => b.classList.toggle('active', b.dataset.intensity === ev.showIntensity));
+                            }
+                            if (typeof ev.ytStartSec === 'number') {
+                                timerYtStartInput.value = String(ev.ytStartSec);
+                                ytStartInput.value = String(ev.ytStartSec);
+                            }
+                            updateScheduleUI();
+                            showToast(`Đã đồng bộ lịch bắn lúc ${formatHMS(new Date(ev.targetTs))}`);
+                        }
+                        else if (ev.kind === 'schedule_cancel') { state.scheduledTargetTs = null; state.scheduledCountdownStarted = false; stopFireworkShow(); updateScheduleUI(); }
+                        else if (ev.kind === 'music_toggle') setMusicState(ev.enabled, false);
+                        else if (ev.kind === 'yt_play') {
+                            const elapsed = Math.max(0, Math.floor((Date.now() - (ev.timestamp || Date.now())) / 1000));
+                            playYouTubeVideo(ev.videoId, (ev.startSec || 0) + elapsed, false, ch.doc.id);
+                        }
+                        else if (ev.kind === 'yt_stop') stopYouTubeVideo(false);
+                    });
+                });
+
+                await updatePresenceFn();
+                heartbeatTimer = setInterval(updatePresenceFn, 8000);
+            } catch (e) {
+                document.getElementById('connection-mode').textContent = 'Chế độ cục bộ';
+            }
+        })();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            composer?.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
