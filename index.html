@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Happy New Year</title>
+    <title>Pháo Hoa 3D — Không Gian Hình Khối</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -106,9 +106,20 @@
 <body>
     <div id="canvas-container"></div>
 
+    <!-- Modal nhập tên khi mở link lần đầu -->
+    <div id="name-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md hidden p-4">
+        <div class="liquid-glass rounded-3xl p-7 max-w-sm w-full">
+            <h2 class="text-lg font-semibold tracking-tight mb-1">Nhập tên của bạn</h2>
+            <p class="text-xs text-white/65 mb-4">Tên này sẽ hiển thị trên nhân vật 3D và danh sách tối đa 10 người trong phòng.</p>
+            <input id="modal-name-input" type="text" maxlength="16" placeholder="Ví dụ: Kiên, Rhino, Lan..."
+                class="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-sm text-white placeholder-white/40 outline-none focus:border-white/50 mb-3">
+            <button id="btn-modal-name-save" class="w-full py-3 rounded-xl liquid-glass-btn active text-sm">Vào phòng</button>
+        </div>
+    </div>
+
     <div id="countdown-overlay" class="fixed inset-0 z-30 flex flex-col items-center justify-center pointer-events-none hidden">
         <div id="countdown-number" class="text-[120px] sm:text-[180px] font-light tracking-tighter text-white drop-shadow-[0_0_40px_rgba(255,255,255,0.45)]">10</div>
-        <div class="text-xs uppercase tracking-[0.35em] text-white/70 mt-2">Sắp khai hỏa</div>
+        <div id="countdown-label" class="text-xs uppercase tracking-[0.35em] text-white/70 mt-2">Sắp khai hỏa</div>
     </div>
 
     <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
@@ -122,13 +133,16 @@
     </div>
 
     <div id="yt-player-wrapper" class="fixed top-20 left-4 z-20 hidden pointer-events-auto">
-        <div class="liquid-glass rounded-2xl p-2 w-60">
-            <div class="flex items-center justify-between px-1 pb-1.5">
-                <span class="text-[10px] uppercase tracking-wider text-white/60">Nhạc YouTube đồng bộ</span>
-                <button id="btn-yt-hide" class="text-[10px] text-white/50 hover:text-white px-1">Ẩn</button>
+        <div class="liquid-glass rounded-2xl p-2 w-64">
+            <div class="flex items-center justify-between px-1 pb-1.5 gap-2">
+                <span class="text-[10px] uppercase tracking-wider text-white/60 truncate">Nhạc YouTube đồng bộ</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button id="btn-yt-unmute-reload" class="text-[10px] px-2 py-0.5 rounded bg-amber-400/20 text-amber-200 hover:bg-amber-400/30">Phát lại</button>
+                    <button id="btn-yt-hide" class="text-[10px] text-white/50 hover:text-white px-1">Ẩn</button>
+                </div>
             </div>
             <div class="rounded-xl overflow-hidden bg-black aspect-video">
-                <iframe id="yt-iframe" class="w-full h-full" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+                <iframe id="yt-iframe" class="w-full h-full" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
             </div>
         </div>
     </div>
@@ -139,9 +153,16 @@
             <div>
                 <div class="text-[11px] uppercase tracking-[0.2em] text-white/50 font-medium">Không gian pháo hoa</div>
                 <div class="flex items-center gap-2">
-                    <input id="player-name-input" type="text" maxlength="16" class="bg-transparent text-sm font-medium text-white outline-none w-28 sm:w-36 border-b border-transparent focus:border-white/40 transition-colors" value="Khách" title="Nhấp để đổi tên">
+                    <input id="player-name-input" type="text" maxlength="16" class="bg-transparent text-sm font-medium text-white outline-none w-28 sm:w-36 border-b border-transparent focus:border-white/40 transition-colors" value="" placeholder="Nhập tên..." title="Nhấp để đổi tên">
+                    <button id="btn-open-name-modal" class="text-[10px] px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-white/80">Đổi tên</button>
                 </div>
             </div>
+        </div>
+
+        <!-- Đồng hồ thời gian thực ở giữa -->
+        <div class="hidden md:flex flex-col items-center liquid-glass rounded-2xl px-5 py-2 pointer-events-auto">
+            <div id="live-clock" class="text-base font-semibold tracking-wider text-white tabular-nums">--:--:--</div>
+            <div id="schedule-status" class="text-[10px] uppercase tracking-[0.18em] text-amber-300/90">Chưa đặt lịch bắn</div>
         </div>
 
         <div class="flex items-center gap-2 pointer-events-auto">
@@ -220,9 +241,9 @@
                             <span class="text-white/70">Nhịp điệu các đợt kịch bản</span>
                             <span id="auto-interval-label" class="font-semibold text-white">1.4 giây</span>
                         </div>
-                        <input id="auto-interval-slider" type="range" min="0.3" max="5.0" step="0.1" value="1.4" class="glass-slider">
+                        <input id="auto-interval-slider" type="range" min="0.5" max="5.0" step="0.1" value="1.4" class="glass-slider">
                         <div class="flex justify-between text-[10px] text-white/40">
-                            <span>Cao trào dày (0.3s)</span>
+                            <span>Cao trào dày (0.5s)</span>
                             <span>Thư giãn (5.0s)</span>
                         </div>
                     </div>
@@ -253,18 +274,39 @@
                     </div>
                     <button id="btn-start-timer" class="liquid-glass-btn rounded-2xl px-5 py-2.5 text-xs font-medium">Bắt đầu đếm ngược</button>
                 </div>
-                <div class="text-[11px] text-white/50">Khi hết giờ, toàn bộ người chơi trong phòng sẽ cùng thấy màn đếm ngược và pháo hoa khai hỏa đồng loạt.</div>
+
+                <!-- Hẹn giờ theo đồng hồ thực (giao thừa 00:00) -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-white/10">
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                        <span class="text-white/70">Bắn đúng giờ:</span>
+                        <input id="schedule-time-input" type="time" step="1" value="00:00:00"
+                            class="bg-white/10 border border-white/20 rounded-xl px-3 py-1.5 text-xs text-white outline-none focus:border-amber-300">
+                        <button id="btn-set-midnight" class="liquid-glass-btn rounded-xl px-3 py-1.5 text-xs bg-amber-500/20 border-amber-300/40 text-amber-200 hover:bg-amber-400/30">
+                            Giao thừa 00:00
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="btn-apply-schedule" class="liquid-glass-btn active rounded-xl px-4 py-1.5 text-xs">Đặt lịch cả phòng</button>
+                        <button id="btn-cancel-schedule" class="liquid-glass-btn rounded-xl px-3 py-1.5 text-xs text-white/60 hover:text-white">Hủy</button>
+                    </div>
+                </div>
+
+                <label class="flex items-center gap-2 text-xs text-amber-200/90 cursor-pointer">
+                    <input id="chk-yt-on-countdown" type="checkbox" checked class="accent-amber-400 rounded w-3.5 h-3.5">
+                    <span>Tự động phát nhạc YouTube (tại mốc thời gian đã chọn) khi hết đếm ngược</span>
+                </label>
             </div>
 
             <div id="tab-music" class="tab-content hidden space-y-3">
                 <div class="flex flex-col sm:flex-row sm:items-center gap-2">
                     <input id="yt-url-input" type="text" placeholder="Dán link YouTube (vd: https://youtu.be/...)" class="flex-1 bg-white/5 border border-white/15 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-white/40 outline-none focus:border-white/40">
+                    <input id="yt-start-input" type="text" value="0" placeholder="Mốc (s hoặc mm:ss)" title="Mốc thời gian bắt đầu (vd: 45 hoặc 01:30)" class="w-28 bg-white/5 border border-white/15 rounded-xl px-3 py-2.5 text-xs text-center text-white placeholder-white/40 outline-none focus:border-white/40">
                     <div class="flex items-center gap-2 shrink-0">
                         <button id="btn-yt-play" class="liquid-glass-btn active rounded-xl px-4 py-2.5 text-xs font-medium">Phát cả phòng</button>
                         <button id="btn-yt-stop" class="liquid-glass-btn rounded-xl px-3.5 py-2.5 text-xs text-white/70 hover:text-white">Dừng</button>
                     </div>
                 </div>
-                <div class="text-[11px] text-white/50">Mọi người trong phòng sẽ cùng phát video từ giây bắt đầu. Lưu ý: một số trình duyệt yêu cầu người nghe nhấp 1 lần vào video để bật tiếng.</div>
+                <div class="text-[11px] text-white/50">Nhập mốc bắt đầu dạng giây (vd: <code class="text-white/75">60</code>) hoặc <code class="text-white/75">mm:ss</code> (vd: <code class="text-white/75">01:15</code>). Nếu trình duyệt chặn tiếng tự động, bấm <b>Phát lại</b> trên khung YouTube.</div>
             </div>
         </div>
     </div>
@@ -276,7 +318,6 @@
             getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection, addDoc, query, orderBy, limit
         } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-        // Cấu hình Firebase project phaohoa-16864
         const FIREBASE_CONFIG = {
             apiKey: "AIzaSyDN_2ARUGKJL088N5XQ-8dqW4KPHfL9Zc8",
             authDomain: "phaohoa-16864.firebaseapp.com",
@@ -288,13 +329,16 @@
         };
 
         const MAX_PLAYERS = 10;
+        const MAX_ACTIVE_BURSTS = 12;      // Chống lag: tối đa 12 pháo đang nổ
+        const MAX_DYNAMIC_LIGHTS = 4;      // Chống lag: tối đa 4 đèn động chiếu sáng
+        const LAUNCH_COOLDOWN_MS = 220;    // Chống spam bắn liên tục gây giật
         const PLAYER_COLORS = ['#f87171', '#fb923c', '#fbbf24', '#34d399', '#2dd4bf', '#38bdf8', '#818cf8', '#c084fc', '#f472b6', '#e2e8f0'];
         const roomId = new URLSearchParams(window.location.search).get('room') || 'quang-truong-chinh';
         const savedName = (localStorage.getItem('fw_player_name') || '').trim();
 
         const state = {
             userId: localStorage.getItem('fw_uid') || ('local-' + Math.random().toString(36).slice(2, 9)),
-            playerName: savedName || 'Khách',
+            playerName: savedName,
             playerColor: localStorage.getItem('fw_color') || PLAYER_COLORS[Math.floor(Math.random() * PLAYER_COLORS.length)],
             isOnline: false,
             roomFull: false,
@@ -307,6 +351,11 @@
             soundEnabled: false,
             musicEnabled: false,
             autoLaunchOnPlace: true,
+            ytOnCountdown: true,
+            currentYt: { videoId: '', startSec: 0, eventId: '' },
+            scheduledTargetTs: null,
+            scheduledCountdownStarted: false,
+            lastLaunchAt: 0,
             pads: [],
             playerPos: { x: (Math.random() - 0.5) * 16, z: 10 + Math.random() * 8 }
         };
@@ -318,6 +367,64 @@
         let auth = null;
         let heartbeatTimer = null;
         const sessionStartTime = Date.now();
+        const processedEventIds = new Set();
+
+        function effectiveName() {
+            return (state.playerName || '').trim() || 'Khách';
+        }
+
+        function formatHMS(dateObj) {
+            const p = (n) => String(n).padStart(2, '0');
+            return `${p(dateObj.getHours())}:${p(dateObj.getMinutes())}:${p(dateObj.getSeconds())}`;
+        }
+
+        function computeNextTargetTimestamp(timeStr) {
+            const parts = String(timeStr || '00:00:00').split(':').map((n) => parseInt(n, 10) || 0);
+            const h = Math.min(23, Math.max(0, parts[0] || 0));
+            const m = Math.min(59, Math.max(0, parts[1] || 0));
+            const s = Math.min(59, Math.max(0, parts[2] || 0));
+            const now = new Date();
+            const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, s, 0);
+            if (target.getTime() <= now.getTime() + 1000) {
+                target.setDate(target.getDate() + 1);
+            }
+            return target.getTime();
+        }
+
+        function updateScheduleUI() {
+            const statusEl = document.getElementById('schedule-status');
+            if (!statusEl) return;
+            if (!state.scheduledTargetTs) {
+                statusEl.textContent = 'Chưa đặt lịch bắn';
+                return;
+            }
+            const diffSec = Math.max(0, Math.ceil((state.scheduledTargetTs - Date.now()) / 1000));
+            const targetStr = formatHMS(new Date(state.scheduledTargetTs));
+            const hh = Math.floor(diffSec / 3600);
+            const mm = Math.floor((diffSec % 3600) / 60);
+            const ss = diffSec % 60;
+            const p = (n) => String(n).padStart(2, '0');
+            statusEl.textContent = `Hẹn ${targetStr} (còn ${p(hh)}:${p(mm)}:${p(ss)})`;
+        }
+
+        setInterval(() => {
+            const clockEl = document.getElementById('live-clock');
+            if (clockEl) clockEl.textContent = formatHMS(new Date());
+            updateScheduleUI();
+
+            if (state.scheduledTargetTs) {
+                const remainMs = state.scheduledTargetTs - Date.now();
+                if (remainMs <= 10500 && remainMs > 0 && !state.scheduledCountdownStarted) {
+                    state.scheduledCountdownStarted = true;
+                    const sec = Math.max(1, Math.round(remainMs / 1000));
+                    startLocalCountdown(sec, false, state.ytOnCountdown, 'Chúc mừng năm mới');
+                } else if (remainMs <= 0) {
+                    state.scheduledTargetTs = null;
+                    state.scheduledCountdownStarted = false;
+                    updateScheduleUI();
+                }
+            }
+        }, 500);
 
         async function initMultiplayer() {
             try {
@@ -363,10 +470,14 @@
                 onSnapshot(eventsQuery, (snapshot) => {
                     snapshot.docChanges().forEach((change) => {
                         if (change.type !== 'added') return;
+                        const evId = change.doc.id;
+                        if (processedEventIds.has(evId)) return;
+                        processedEventIds.add(evId);
+
                         const ev = change.doc.data();
                         if (!ev || ev.senderId === state.userId) return;
                         if ((ev.timestamp || 0) < sessionStartTime - 2000) return;
-                        handleRemoteEvent(ev);
+                        handleRemoteEvent(ev, evId);
                     });
                 }, () => {});
             } catch (err) {
@@ -380,7 +491,7 @@
             document.getElementById('connection-mode').textContent = 'Chế độ cục bộ';
             state.players = {
                 [state.userId]: {
-                    name: state.playerName,
+                    name: effectiveName(),
                     color: state.playerColor,
                     x: state.playerPos.x,
                     z: state.playerPos.z,
@@ -396,7 +507,7 @@
             try {
                 const playerRef = doc(db, 'rooms', roomId, 'players', state.userId);
                 await setDoc(playerRef, {
-                    name: state.playerName,
+                    name: effectiveName(),
                     color: state.playerColor,
                     x: state.playerPos.x,
                     z: state.playerPos.z,
@@ -415,23 +526,34 @@
         async function broadcastEvent(payload) {
             if (!db || !state.isOnline || state.roomFull) return;
             try {
-                await addDoc(collection(db, 'rooms', roomId, 'events'), {
+                const ref = await addDoc(collection(db, 'rooms', roomId, 'events'), {
                     ...payload,
                     senderId: state.userId,
                     timestamp: Date.now()
                 });
+                processedEventIds.add(ref.id);
             } catch (e) {}
         }
 
-        function handleRemoteEvent(ev) {
+        function handleRemoteEvent(ev, evId) {
             if (ev.kind === 'launch') spawnFirework(ev.x, ev.z, ev.fwType, ev.color);
             else if (ev.kind === 'place_pad') createLaunchPadMesh(ev.x, ev.z, ev.fwType, ev.color, ev.padId);
             else if (ev.kind === 'clear_pads') clearAllPadsLocal();
-            else if (ev.kind === 'countdown') startLocalCountdown(ev.seconds, false);
-            else if (ev.kind === 'music_toggle') setMusicState(ev.enabled, false);
+            else if (ev.kind === 'countdown') startLocalCountdown(ev.seconds, false, ev.ytOnCountdown);
+            else if (ev.kind === 'schedule_set') {
+                state.scheduledTargetTs = ev.targetTs;
+                state.scheduledCountdownStarted = false;
+                state.ytOnCountdown = ev.ytOnCountdown !== false;
+                updateScheduleUI();
+                showToast(`Đã đồng bộ lịch bắn lúc ${formatHMS(new Date(ev.targetTs))}`);
+            } else if (ev.kind === 'schedule_cancel') {
+                state.scheduledTargetTs = null;
+                state.scheduledCountdownStarted = false;
+                updateScheduleUI();
+            } else if (ev.kind === 'music_toggle') setMusicState(ev.enabled, false);
             else if (ev.kind === 'yt_play') {
-                const elapsed = Math.max(0, Math.floor((Date.now() - (ev.timestamp || Date.now())) / 1000));
-                playYouTubeVideo(ev.videoId, elapsed, false);
+                const startSec = parseStartSeconds(ev.startSec);
+                playYouTubeVideo(ev.videoId, startSec, false, evId);
             } else if (ev.kind === 'yt_stop') stopYouTubeVideo(false);
         }
 
@@ -520,15 +642,48 @@
             return match ? match[1] : null;
         }
 
-        function playYouTubeVideo(videoId, startSec = 0, shouldBroadcast = true) {
+        function parseStartSeconds(rawVal) {
+            if (typeof rawVal === 'number') return Math.max(0, Math.floor(rawVal));
+            const s = String(rawVal || '').trim();
+            if (!s) return 0;
+            if (s.includes(':')) {
+                const parts = s.split(':').map((n) => parseInt(n, 10));
+                if (parts.length === 2 && !parts.some(Number.isNaN)) return Math.max(0, parts[0] * 60 + parts[1]);
+                if (parts.length === 3 && !parts.some(Number.isNaN)) return Math.max(0, parts[0] * 3600 + parts[1] * 60 + parts[2]);
+            }
+            const sec = parseInt(s, 10);
+            return Number.isNaN(sec) ? 0 : Math.max(0, sec);
+        }
+
+        function buildYtEmbedUrl(videoId, startSec, muted = false) {
+            const params = new URLSearchParams({
+                autoplay: '1',
+                start: String(Math.max(0, Math.floor(startSec || 0))),
+                rel: '0',
+                playsinline: '1'
+            });
+            if (muted) params.set('mute', '1');
+            return `https://www.youtube-nocookie.com/embed/${videoId}?${params.toString()}`;
+        }
+
+        function playYouTubeVideo(videoId, startSec = 0, shouldBroadcast = true, eventKey = '') {
             if (!videoId) { showToast('Link YouTube không hợp lệ!'); return; }
-            document.getElementById('yt-iframe').src = `https://www.youtube.com/embed/${videoId}?autoplay=1&start=${startSec}&enablejsapi=1&rel=0`;
+            const sec = parseStartSeconds(startSec);
+            const dedupeKey = eventKey || `${videoId}_${sec}_${Date.now()}`;
+            if (state.currentYt.eventId === dedupeKey) return;
+
+            state.currentYt = { videoId, startSec: sec, eventId: dedupeKey };
             document.getElementById('yt-player-wrapper').classList.remove('hidden');
-            showToast('Đang phát nhạc YouTube đồng bộ');
-            if (shouldBroadcast) broadcastEvent({ kind: 'yt_play', videoId });
+            document.getElementById('yt-iframe').src = buildYtEmbedUrl(videoId, sec, false);
+            showToast(`Phát YouTube từ mốc ${sec}s`);
+
+            if (shouldBroadcast) {
+                broadcastEvent({ kind: 'yt_play', videoId, startSec: sec });
+            }
         }
 
         function stopYouTubeVideo(shouldBroadcast = true) {
+            state.currentYt = { videoId: '', startSec: 0, eventId: '' };
             document.getElementById('yt-iframe').src = '';
             document.getElementById('yt-player-wrapper').classList.add('hidden');
             if (shouldBroadcast) broadcastEvent({ kind: 'yt_stop' });
@@ -549,7 +704,7 @@
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.32;
+        renderer.toneMappingExposure = 1.2;
         container.appendChild(renderer.domElement);
 
         const controls = new THREE.OrbitControls(camera, renderer.domElement);
@@ -560,21 +715,28 @@
         controls.maxDistance = 95;
         controls.target.set(0, 6, 0);
 
-        const composer = new THREE.EffectComposer(renderer);
-        composer.addPass(new THREE.RenderPass(scene, camera));
-        const bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.62, 0.32, 0.35);
+        const composer = new EffectComposer(renderer);
+        composer.addPass(new RenderPass(scene, camera));
+        const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.56, 0.28, 0.38);
         composer.addPass(bloomPass);
 
-        scene.add(new THREE.AmbientLight(0x223355, 1.1));
-        const moonLight = new THREE.DirectionalLight(0x99bbff, 0.7);
+        scene.add(new THREE.AmbientLight(0x223355, 0.95));
+        const moonLight = new THREE.DirectionalLight(0x99bbff, 0.55);
         moonLight.position.set(20, 45, 25);
         moonLight.castShadow = true;
         scene.add(moonLight);
 
-        const plaza = new THREE.Mesh(new THREE.BoxGeometry(36, 1.2, 36), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.72, metalness: 0.25 }));
+        // Nền đất nhám cao để giảm độ chói phản xạ ánh pháo hoa
+        const plaza = new THREE.Mesh(
+            new THREE.BoxGeometry(36, 1.2, 36),
+            new THREE.MeshStandardMaterial({ color: 0x0f1624, roughness: 0.9, metalness: 0.08 })
+        );
         plaza.position.y = -0.6; plaza.receiveShadow = true; scene.add(plaza);
 
-        const subPlaza = new THREE.Mesh(new THREE.BoxGeometry(39, 0.6, 39), new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.8, metalness: 0.2 }));
+        const subPlaza = new THREE.Mesh(
+            new THREE.BoxGeometry(39, 0.6, 39),
+            new THREE.MeshStandardMaterial({ color: 0x0a101c, roughness: 0.92, metalness: 0.06 })
+        );
         subPlaza.position.y = -1.25; subPlaza.receiveShadow = true; scene.add(subPlaza);
 
         const ledMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
@@ -605,7 +767,7 @@
         }
         const windowTex = createBuildingWindowTexture();
         const buildingColors = [0x090d16, 0x0c111d, 0x080c14, 0x0e1422];
-        const streetMat = new THREE.MeshStandardMaterial({ color: 0x070b14, roughness: 0.75, metalness: 0.2 });
+        const streetMat = new THREE.MeshStandardMaterial({ color: 0x070b14, roughness: 0.92, metalness: 0.08 });
 
         const avN = new THREE.Mesh(new THREE.BoxGeometry(100, 0.3, 10), streetMat); avN.position.set(0, -1.4, -27);
         const avS = avN.clone(); avS.position.z = 27;
@@ -617,7 +779,7 @@
             const mat = new THREE.MeshStandardMaterial({
                 color: buildingColors[Math.floor(Math.random() * buildingColors.length)],
                 map: windowTex, emissive: 0x0f172a, emissiveMap: windowTex, emissiveIntensity: 0.22,
-                roughness: 0.55, metalness: 0.35
+                roughness: 0.72, metalness: 0.2
             });
             const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
             b.position.set(x, -1.25 + h / 2, z);
@@ -634,8 +796,8 @@
             addBuilding(38 + Math.random() * 5, i, 5.5 + Math.random() * 2, 9 + Math.random() * 15, 5.5 + Math.random() * 2);
         }
 
-        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
-        const foliageMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.65, metalness: 0.1 });
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.92 });
+        const foliageMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.78, metalness: 0.05 });
         function addTree(x, z, scale = 1) {
             const g = new THREE.Group();
             const trunk = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.4, 0.45), trunkMat); trunk.position.y = 0.7;
@@ -651,7 +813,7 @@
             addTree(22.5, i, 0.85 + Math.random() * 0.35);
         }
 
-        const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 });
+        const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.5 });
         const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
         function addLamp(x, z) {
             const pole = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.6, 0.18), poleMat); pole.position.set(x, 0.55, z);
@@ -662,9 +824,10 @@
             addLamp(i, -20.2); addLamp(-20.2, i); addLamp(20.2, i);
         }
 
+        // Mặt nước giảm phản xạ chói
         const water = new THREE.Mesh(
             new THREE.PlaneGeometry(260, 260),
-            new THREE.MeshPhysicalMaterial({ color: 0x060b16, roughness: 0.18, metalness: 0.65, clearcoat: 1.0, clearcoatRoughness: 0.2 })
+            new THREE.MeshPhysicalMaterial({ color: 0x060b16, roughness: 0.42, metalness: 0.35, clearcoat: 0.3, clearcoatRoughness: 0.45 })
         );
         water.rotation.x = -Math.PI / 2; water.position.y = -1.55; scene.add(water);
 
@@ -737,18 +900,26 @@
                 if (!playerAvatars[id]) {
                     const group = new THREE.Group();
                     const col = new THREE.Color(p.color || '#38bdf8');
-                    const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.6), new THREE.MeshStandardMaterial({ color: col, roughness: 0.4, metalness: 0.2 }));
+                    const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.6), new THREE.MeshStandardMaterial({ color: col, roughness: 0.45, metalness: 0.15 }));
                     body.position.y = 0.55; group.add(body);
-                    const head = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.75), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 }));
+                    const head = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.75), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 }));
                     head.position.y = 1.5; group.add(head);
                     const eyeMat = new THREE.MeshBasicMaterial({ color: col });
                     const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.08), eyeMat); eyeL.position.set(-0.18, 1.52, 0.38);
                     const eyeR = eyeL.clone(); eyeR.position.x = 0.18;
-                    group.add(eyeL, eyeR, createNameSprite(p.name, p.color));
+                    const label = createNameSprite(p.name, p.color); label.name = 'label';
+                    group.add(eyeL, eyeR, label);
                     group.position.set(targetX, 0, targetZ); scene.add(group);
-                    playerAvatars[id] = { group, target: new THREE.Vector3(targetX, 0, targetZ) };
+                    playerAvatars[id] = { group, target: new THREE.Vector3(targetX, 0, targetZ), name: p.name };
                 } else {
                     playerAvatars[id].target.set(targetX, 0, targetZ);
+                    if (playerAvatars[id].name !== p.name) {
+                        const old = playerAvatars[id].group.getObjectByName('label');
+                        if (old) playerAvatars[id].group.remove(old);
+                        const next = createNameSprite(p.name, p.color); next.name = 'label';
+                        playerAvatars[id].group.add(next);
+                        playerAvatars[id].name = p.name;
+                    }
                 }
             });
         }
@@ -756,10 +927,10 @@
         function createLaunchPadMesh(x, z, fwType, color, padId) {
             const id = padId || ('pad-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6));
             const group = new THREE.Group();
-            const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.25, 1.1), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 }));
+            const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.25, 1.1), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 }));
             base.position.y = 0.125; group.add(base);
             const col = new THREE.Color(resolveColor(color));
-            const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.85, 12), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35 }));
+            const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.85, 12), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.3 }));
             tube.position.y = 0.6; group.add(tube);
             group.position.set(x, 0, z); scene.add(group);
             state.pads.push({ id, x, z, type: fwType, color, mesh: group });
@@ -773,7 +944,7 @@
             document.getElementById('pad-count').textContent = '0';
         }
 
-        // ==================== FIREWORKS ENGINE ====================
+        // ==================== FIREWORKS ENGINE (WITH LAG PROTECTION) ====================
         const fireworks = [], flashSprites = [], dynamicLights = [];
 
         function playLaunchSound() {
@@ -793,11 +964,22 @@
             const noise = audioCtx.createBufferSource(); noise.buffer = buffer;
             const filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass';
             filter.frequency.setValueAtTime(isWillow ? 750 : 1250, now); filter.frequency.exponentialRampToValueAtTime(180, now + dur);
-            const g = audioCtx.createGain(); g.gain.setValueAtTime(0.28, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+            const g = audioCtx.createGain(); g.gain.setValueAtTime(0.26, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
             noise.connect(filter); filter.connect(g); g.connect(audioCtx.destination); noise.start(now);
         }
 
+        function disposeFireworkObj(fw) {
+            if (fw.mesh) { scene.remove(fw.mesh); fw.mesh.geometry?.dispose(); fw.mesh.material?.dispose(); }
+            if (fw.trails) { scene.remove(fw.trails); fw.trails.geometry?.dispose(); fw.trails.material?.dispose(); }
+            if (fw.heads) { scene.remove(fw.heads); fw.heads.geometry?.dispose(); fw.heads.material?.dispose(); }
+        }
+
         function spawnFirework(x, z, type = 'chrysanthemum', color = 'random') {
+            // Giới hạn tổng số pháo đang hoạt động để không bao giờ bị giật lag
+            if (fireworks.length >= MAX_ACTIVE_BURSTS) {
+                const oldest = fireworks.shift();
+                disposeFireworkObj(oldest);
+            }
             const finalColor = resolveColor(color);
             if (type === 'fountain') { createFountain(new THREE.Vector3(x, 0.5, z), new THREE.Color(finalColor)); return; }
             playLaunchSound();
@@ -815,13 +997,13 @@
         }
 
         function createFountain(origin, colorObj) {
-            const count = 180, particles = [], headPos = new Float32Array(count * 3), headCol = new Float32Array(count * 3);
+            const count = 160, particles = [], headPos = new Float32Array(count * 3), headCol = new Float32Array(count * 3);
             for (let i = 0; i < count; i++) particles.push({ pos: origin.clone(), vel: new THREE.Vector3((Math.random() - 0.5) * 4.5, 8 + Math.random() * 10, (Math.random() - 0.5) * 4.5) });
             const geo = new THREE.BufferGeometry();
             geo.setAttribute('position', new THREE.BufferAttribute(headPos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(headCol, 3));
             const heads = new THREE.Points(geo, new THREE.PointsMaterial({ map: glowTexture, size: 0.78, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
             scene.add(heads);
-            fireworks.push({ mode: 'fountain', color: colorObj.clone(), particles, heads, age: 0, duration: 2.8 });
+            fireworks.push({ mode: 'fountain', color: colorObj.clone(), particles, heads, age: 0, duration: 2.6 });
         }
 
         function addSpherePoint(index, total, speed) {
@@ -834,13 +1016,22 @@
         function createBurst(origin, type, colorHex) {
             const colorObj = new THREE.Color(colorHex);
             playBurstSound(type === 'willow');
-            const light = new THREE.PointLight(colorObj, 11.0, 95, 1.4); light.position.copy(origin); scene.add(light);
-            dynamicLights.push({ light, life: 1.0 });
-            const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: colorObj.clone().lerp(new THREE.Color(0xffffff), 0.65), transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
-            flash.position.copy(origin); flash.scale.set(5.4, 5.4, 1); scene.add(flash);
-            flashSprites.push({ sprite: flash, life: 1.0, baseScale: 5.4 });
 
-            const count = type === 'palm' ? 120 : (type === 'willow' ? 320 : (type === 'saturn' ? 280 : 300));
+            // Giới hạn đèn động & giảm cường độ để tránh chói nền đất
+            if (dynamicLights.length >= MAX_DYNAMIC_LIGHTS) {
+                const oldLight = dynamicLights.shift();
+                scene.remove(oldLight.light);
+            }
+            const light = new THREE.PointLight(colorObj, 4.2, 70, 1.8);
+            light.position.copy(origin);
+            scene.add(light);
+            dynamicLights.push({ light, life: 1.0 });
+
+            const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: colorObj.clone().lerp(new THREE.Color(0xffffff), 0.6), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+            flash.position.copy(origin); flash.scale.set(4.8, 4.8, 1); scene.add(flash);
+            flashSprites.push({ sprite: flash, life: 1.0, baseScale: 4.8 });
+
+            const count = type === 'palm' ? 110 : (type === 'willow' ? 280 : (type === 'saturn' ? 240 : 260));
             const particles = [], trailPositions = new Float32Array(count * 6), trailColors = new Float32Array(count * 6);
             const headPositions = new Float32Array(count * 3), headColors = new Float32Array(count * 3);
             const coreColorObj = new THREE.Color(resolveColor('random'));
@@ -865,22 +1056,22 @@
 
             const trailGeo = new THREE.BufferGeometry();
             trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3)); trailGeo.setAttribute('color', new THREE.BufferAttribute(trailColors, 3));
-            const trails = new THREE.LineSegments(trailGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false }));
+            const trails = new THREE.LineSegments(trailGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
             scene.add(trails);
 
             const headGeo = new THREE.BufferGeometry();
             headGeo.setAttribute('position', new THREE.BufferAttribute(headPositions, 3)); headGeo.setAttribute('color', new THREE.BufferAttribute(headColors, 3));
-            const heads = new THREE.Points(headGeo, new THREE.PointsMaterial({ map: glowTexture, size: type === 'palm' ? 1.05 : (type === 'strobe' ? 0.92 : 0.78), vertexColors: true, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false }));
+            const heads = new THREE.Points(headGeo, new THREE.PointsMaterial({ map: glowTexture, size: type === 'palm' ? 1.0 : (type === 'strobe' ? 0.9 : 0.78), vertexColors: true, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false }));
             scene.add(heads);
 
             fireworks.push({
                 mode: 'burst', type, color: colorObj.clone(), coreColor: coreColorObj, hotWhite: new THREE.Color(0xffffff),
                 emberColor: type === 'willow' ? new THREE.Color(0xffd000) : new THREE.Color(0xff7b00),
                 particles, trails, heads, age: 0,
-                duration: type === 'willow' ? 3.5 : (type === 'palm' ? 2.6 : 2.35),
+                duration: type === 'willow' ? 3.2 : (type === 'palm' ? 2.5 : 2.25),
                 drag: type === 'willow' ? 0.965 : (type === 'palm' ? 0.971 : 0.976),
                 gravity: type === 'willow' ? 6.2 : (type === 'palm' ? 4.6 : 3.8),
-                trailStretch: type === 'willow' ? 8.2 : (type === 'palm' ? 5.8 : 4.8),
+                trailStretch: type === 'willow' ? 8.0 : (type === 'palm' ? 5.6 : 4.6),
                 crackleTriggered: false
             });
             if (type === 'double') setTimeout(() => createBurst(origin, 'chrysanthemum', resolveColor('random')), 280);
@@ -898,33 +1089,43 @@
                 const x = (Math.random() - 0.5) * 26, z = (Math.random() - 0.5) * 20;
                 spawnFirework(x, z, t, c);
                 broadcastEvent({ kind: 'launch', x, z, fwType: t, color: c });
-            }, Math.max(300, state.autoInterval * 1000));
+            }, Math.max(500, state.autoInterval * 1000));
         }
 
-        function triggerGrandFinale() {
+        function triggerGrandFinale(playAssignedYt = false) {
+            if (playAssignedYt) {
+                const ytId = extractYouTubeId(document.getElementById('yt-url-input').value) || state.currentYt.videoId;
+                const startSec = parseStartSeconds(document.getElementById('yt-start-input').value);
+                if (ytId) playYouTubeVideo(ytId, startSec, true);
+            }
             for (let i = 0; i < 6; i++) {
                 setTimeout(() => {
                     const x = -12 + i * 4.8, z = (Math.random() - 0.5) * 8;
                     const t = FW_TYPES[Math.floor(Math.random() * (FW_TYPES.length - 1))], c = resolveColor('random');
                     spawnFirework(x, z, t, c);
                     broadcastEvent({ kind: 'launch', x, z, fwType: t, color: c });
-                }, i * 160);
+                }, i * 240);
             }
         }
 
         let countdownInterval = null;
-        function startLocalCountdown(seconds, shouldBroadcast = true) {
+        function startLocalCountdown(seconds, shouldBroadcast = true, ytOnCountdown = true, labelText = 'Sắp khai hỏa') {
             if (countdownInterval) clearInterval(countdownInterval);
             let remain = Math.max(1, Math.floor(seconds));
             const overlay = document.getElementById('countdown-overlay'), numEl = document.getElementById('countdown-number');
+            document.getElementById('countdown-label').textContent = labelText;
             overlay.classList.remove('hidden');
             const tick = () => {
                 numEl.textContent = String(remain); numEl.classList.remove('countdown-pop'); void numEl.offsetWidth; numEl.classList.add('countdown-pop');
-                if (remain <= 0) { clearInterval(countdownInterval); countdownInterval = null; overlay.classList.add('hidden'); triggerGrandFinale(); }
+                if (remain <= 0) {
+                    clearInterval(countdownInterval); countdownInterval = null;
+                    overlay.classList.add('hidden');
+                    triggerGrandFinale(Boolean(ytOnCountdown));
+                }
                 remain--;
             };
             tick(); countdownInterval = setInterval(tick, 1000);
-            if (shouldBroadcast) broadcastEvent({ kind: 'countdown', seconds });
+            if (shouldBroadcast) broadcastEvent({ kind: 'countdown', seconds, ytOnCountdown });
         }
 
         // ==================== RENDER LOOP ====================
@@ -937,19 +1138,19 @@
 
             for (let i = flashSprites.length - 1; i >= 0; i--) {
                 const fs = flashSprites[i]; fs.life -= dt * 3.2;
-                if (fs.life <= 0) { scene.remove(fs.sprite); flashSprites.splice(i, 1); }
+                if (fs.life <= 0) { scene.remove(fs.sprite); fs.sprite.material?.dispose(); flashSprites.splice(i, 1); }
                 else { const s = fs.baseScale * (1.0 + (1.0 - fs.life) * 0.6); fs.sprite.scale.set(s, s, 1); fs.sprite.material.opacity = fs.life; }
             }
             for (let i = dynamicLights.length - 1; i >= 0; i--) {
                 const dl = dynamicLights[i]; dl.life -= dt * 1.35;
                 if (dl.life <= 0) { scene.remove(dl.light); dynamicLights.splice(i, 1); }
-                else dl.light.intensity = dl.life * 11.0;
+                else dl.light.intensity = dl.life * 4.2;
             }
             for (let i = fireworks.length - 1; i >= 0; i--) {
                 const fw = fireworks[i];
                 if (fw.mode === 'rocket') {
                     fw.vel.y -= 6.5 * dt; fw.pos.addScaledVector(fw.vel, dt); fw.mesh.position.copy(fw.pos);
-                    if (fw.pos.y >= fw.targetY || fw.vel.y <= 0.5) { scene.remove(fw.mesh); fireworks.splice(i, 1); createBurst(fw.pos.clone(), fw.type, fw.color); }
+                    if (fw.pos.y >= fw.targetY || fw.vel.y <= 0.5) { disposeFireworkObj(fw); fireworks.splice(i, 1); createBurst(fw.pos.clone(), fw.type, fw.color); }
                 } else if (fw.mode === 'fountain') {
                     fw.age += dt;
                     const posAttr = fw.heads.geometry.attributes.position, colAttr = fw.heads.geometry.attributes.color;
@@ -961,10 +1162,10 @@
                         colAttr.array[j * 3] = fw.color.r * fade; colAttr.array[j * 3 + 1] = fw.color.g * fade; colAttr.array[j * 3 + 2] = fw.color.b * fade;
                     }
                     posAttr.needsUpdate = colAttr.needsUpdate = true;
-                    if (fw.age >= fw.duration) { scene.remove(fw.heads); fireworks.splice(i, 1); }
+                    if (fw.age >= fw.duration) { disposeFireworkObj(fw); fireworks.splice(i, 1); }
                 } else if (fw.mode === 'burst') {
                     fw.age += dt; const t = fw.age / fw.duration;
-                    if (t >= 1) { scene.remove(fw.trails); scene.remove(fw.heads); fireworks.splice(i, 1); continue; }
+                    if (t >= 1) { disposeFireworkObj(fw); fireworks.splice(i, 1); continue; }
                     const trailAttr = fw.trails.geometry.attributes.position, trailColAttr = fw.trails.geometry.attributes.color;
                     const headAttr = fw.heads.geometry.attributes.position, headColAttr = fw.heads.geometry.attributes.color;
                     for (let j = 0; j < fw.particles.length; j++) {
@@ -986,10 +1187,10 @@
                     }
                     if (fw.type === 'strobe' && !fw.crackleTriggered && t > 0.58) {
                         fw.crackleTriggered = true;
-                        for (let k = 0; k < fw.particles.length; k += 10) {
-                            const spark = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: 0xffffff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
-                            spark.position.copy(fw.particles[k].pos); spark.scale.set(1.9, 1.9, 1); scene.add(spark);
-                            flashSprites.push({ sprite: spark, life: 0.5, baseScale: 1.9 });
+                        for (let k = 0; k < fw.particles.length; k += 12) {
+                            const spark = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+                            spark.position.copy(fw.particles[k].pos); spark.scale.set(1.8, 1.8, 1); scene.add(spark);
+                            flashSprites.push({ sprite: spark, life: 0.45, baseScale: 1.8 });
                         }
                     }
                     trailAttr.needsUpdate = trailColAttr.needsUpdate = headAttr.needsUpdate = headColAttr.needsUpdate = true;
@@ -1005,6 +1206,10 @@
         renderer.domElement.addEventListener('pointerdown', (e) => { pointerDownPos = { x: e.clientX, y: e.clientY }; });
         renderer.domElement.addEventListener('pointerup', (e) => {
             if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
+            const now = Date.now();
+            if (now - state.lastLaunchAt < LAUNCH_COOLDOWN_MS) return; // Chống spam click gây lag
+            state.lastLaunchAt = now;
+
             pointer.x = (e.clientX / window.innerWidth) * 2 - 1; pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
             raycaster.setFromCamera(pointer, camera);
             const hits = raycaster.intersectObject(raycastPlane);
@@ -1018,17 +1223,35 @@
         });
 
         const nameInput = document.getElementById('player-name-input');
-        nameInput.value = state.playerName;
+        const nameModal = document.getElementById('name-modal');
+        const modalNameInput = document.getElementById('modal-name-input');
         document.getElementById('my-color-dot').style.background = state.playerColor;
-        function applyNameChange() {
-            state.playerName = (nameInput.value || '').trim().slice(0, 16) || 'Khách';
-            nameInput.value = state.playerName;
-            localStorage.setItem('fw_player_name', state.playerName);
+
+        function setPlayerName(raw) {
+            const cleaned = String(raw || '').trim().slice(0, 16);
+            state.playerName = cleaned;
+            localStorage.setItem('fw_player_name', cleaned);
+            nameInput.value = cleaned;
+            modalNameInput.value = cleaned;
             updatePresence();
             renderPlayersUI();
         }
-        nameInput.addEventListener('change', applyNameChange);
-        nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); nameInput.blur(); applyNameChange(); } });
+        function openNameModal() {
+            modalNameInput.value = state.playerName || '';
+            nameModal.classList.remove('hidden');
+            setTimeout(() => modalNameInput.focus(), 60);
+        }
+        if (!state.playerName) openNameModal(); else nameInput.value = state.playerName;
+
+        document.getElementById('btn-modal-name-save').addEventListener('click', () => {
+            setPlayerName(modalNameInput.value || 'Khách');
+            nameModal.classList.add('hidden');
+            showToast(`Xin chào, ${effectiveName()}!`);
+        });
+        modalNameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('btn-modal-name-save').click(); });
+        document.getElementById('btn-open-name-modal').addEventListener('click', openNameModal);
+        nameInput.addEventListener('change', () => setPlayerName(nameInput.value));
+        nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); setPlayerName(nameInput.value); nameInput.blur(); } });
 
         document.getElementById('btn-sound').addEventListener('click', (e) => { state.soundEnabled = !state.soundEnabled; e.target.textContent = state.soundEnabled ? 'Âm thanh: Bật' : 'Âm thanh: Tắt'; if (state.soundEnabled) ensureAudio(true); });
         document.getElementById('btn-music').addEventListener('click', () => setMusicState(!state.musicEnabled, true));
@@ -1057,15 +1280,50 @@
             state.selectedColor = btn.dataset.color;
         }));
         document.getElementById('chk-auto-launch-on-place').addEventListener('change', (e) => { state.autoLaunchOnPlace = e.target.checked; });
-        document.getElementById('btn-launch-all').addEventListener('click', () => state.pads.forEach((p, idx) => setTimeout(() => { spawnFirework(p.x, p.z, p.type, p.color); broadcastEvent({ kind: 'launch', x: p.x, z: p.z, fwType: p.type, color: p.color }); }, idx * 90)));
+        document.getElementById('btn-launch-all').addEventListener('click', () => state.pads.forEach((p, idx) => setTimeout(() => { spawnFirework(p.x, p.z, p.type, p.color); broadcastEvent({ kind: 'launch', x: p.x, z: p.z, fwType: p.type, color: p.color }); }, idx * 220)));
         document.getElementById('btn-clear-pads').addEventListener('click', () => { clearAllPadsLocal(); broadcastEvent({ kind: 'clear_pads' }); });
         document.getElementById('auto-interval-slider').addEventListener('input', (e) => { state.autoInterval = parseFloat(e.target.value); document.getElementById('auto-interval-label').textContent = state.autoInterval.toFixed(1) + ' giây'; if (state.autoFire) updateAutoFireLoop(); });
         document.getElementById('btn-auto-toggle').addEventListener('click', (e) => { state.autoFire = !state.autoFire; e.target.textContent = state.autoFire ? 'Tắt tự động' : 'Bật tự động'; e.target.classList.toggle('active', state.autoFire); updateAutoFireLoop(); });
-        document.getElementById('btn-finale').addEventListener('click', triggerGrandFinale);
+        document.getElementById('btn-finale').addEventListener('click', () => triggerGrandFinale(false));
         document.querySelectorAll('.palette-btn').forEach((btn) => btn.addEventListener('click', () => { document.querySelectorAll('.palette-btn').forEach((b) => b.classList.remove('active')); btn.classList.add('active'); state.colorPalette = btn.dataset.palette; }));
         document.querySelectorAll('.timer-preset').forEach((btn) => btn.addEventListener('click', () => { document.querySelectorAll('.timer-preset').forEach((b) => b.classList.remove('active')); btn.classList.add('active'); document.getElementById('custom-timer-input').value = btn.dataset.sec; }));
-        document.getElementById('btn-start-timer').addEventListener('click', () => startLocalCountdown(parseInt(document.getElementById('custom-timer-input').value, 10) || 10, true));
-        document.getElementById('btn-yt-play').addEventListener('click', () => playYouTubeVideo(extractYouTubeId(document.getElementById('yt-url-input').value), 0, true));
+        document.getElementById('chk-yt-on-countdown').addEventListener('change', (e) => { state.ytOnCountdown = e.target.checked; });
+        document.getElementById('btn-start-timer').addEventListener('click', () => {
+            const sec = parseInt(document.getElementById('custom-timer-input').value, 10) || 10;
+            startLocalCountdown(sec, true, state.ytOnCountdown);
+        });
+
+        // Lịch bắn theo đồng hồ thực (giao thừa 00:00)
+        document.getElementById('btn-set-midnight').addEventListener('click', () => {
+            document.getElementById('schedule-time-input').value = '00:00:00';
+            showToast('Đã chọn mốc 00:00:00 — bấm "Đặt lịch cả phòng"');
+        });
+        document.getElementById('btn-apply-schedule').addEventListener('click', () => {
+            const timeStr = document.getElementById('schedule-time-input').value || '00:00:00';
+            const targetTs = computeNextTargetTimestamp(timeStr);
+            state.scheduledTargetTs = targetTs;
+            state.scheduledCountdownStarted = false;
+            updateScheduleUI();
+            broadcastEvent({ kind: 'schedule_set', targetTs, ytOnCountdown: state.ytOnCountdown });
+            showToast(`Đã đặt lịch bắn lúc ${formatHMS(new Date(targetTs))}`);
+        });
+        document.getElementById('btn-cancel-schedule').addEventListener('click', () => {
+            state.scheduledTargetTs = null;
+            state.scheduledCountdownStarted = false;
+            updateScheduleUI();
+            broadcastEvent({ kind: 'schedule_cancel' });
+            showToast('Đã hủy lịch bắn');
+        });
+
+        document.getElementById('btn-yt-play').addEventListener('click', () => {
+            const url = document.getElementById('yt-url-input').value;
+            const startSec = parseStartSeconds(document.getElementById('yt-start-input').value);
+            playYouTubeVideo(extractYouTubeId(url), startSec, true);
+        });
+        document.getElementById('btn-yt-unmute-reload').addEventListener('click', () => {
+            if (!state.currentYt.videoId) return;
+            document.getElementById('yt-iframe').src = buildYtEmbedUrl(state.currentYt.videoId, state.currentYt.startSec, false);
+        });
         document.getElementById('btn-yt-stop').addEventListener('click', () => stopYouTubeVideo(true));
         document.getElementById('btn-yt-hide').addEventListener('click', () => document.getElementById('yt-player-wrapper').classList.add('hidden'));
         document.getElementById('btn-retry-join').addEventListener('click', () => initMultiplayer());
